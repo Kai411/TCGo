@@ -15,7 +15,7 @@
       type="button"
       aria-label="Back to top"
       title="Back to top"
-      class="back-to-top surface fixed z-30 flex h-11 w-11 items-center justify-center rounded-full text-ink dark:text-zinc-100 shadow-card-hover dark:shadow-none dark:border-white/[0.1] lg:hover:text-pokemon-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-red/60"
+      class="back-to-top surface fixed z-30 flex items-center justify-center rounded-full text-ink dark:text-zinc-100 shadow-card-hover dark:shadow-none dark:border-white/[0.1] lg:hover:text-pokemon-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pokemon-red/60"
       @click="toTop"
     >
       <svg
@@ -72,6 +72,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .back-to-top {
+  /* 44px in px, not rem: a tap target must not shrink with the page's type. */
+  width: 44px;
+  height: 44px;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(64px + max(16px, env(safe-area-inset-bottom)) + 16px);
   -webkit-tap-highlight-color: transparent;
