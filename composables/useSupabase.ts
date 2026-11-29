@@ -1,8 +1,14 @@
-// Browser-side Supabase client (anon key). Used only for public reads on
-// cards_catalog and card_prices — RLS policies enforce SELECT-only.
+// Browser-side Supabase client for the Dex's public reads (cards_catalog,
+// card_prices, card_price_sources and the search/facet functions).
 //
-// Server-side scripts (seed/snapshot) use the service role key and bypass
-// RLS; they create their own client directly.
+// It no longer talks to Supabase. It talks to our own /api/dex proxy in the
+// same PostgREST shape (server/api/dex/rest/v1/[...path].ts), which checks
+// each request, rate-limits per IP and forwards it with the service key. The
+// public anon key used to sit in every page and let anyone copy the whole
+// Dex straight from Supabase; see shared/dex-proxy.ts.
+//
+// Server-side scripts (seed/snapshot) use the service role key and create
+// their own client directly.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -10,15 +16,11 @@ let _client: SupabaseClient | null = null;
 
 export const useSupabase = (): SupabaseClient => {
   if (_client) return _client;
-  const config = useRuntimeConfig();
-  const url = config.public.supabaseUrl as string;
-  const key = config.public.supabaseAnonKey as string;
-  if (!url || !key) {
-    throw new Error(
-      "Supabase env vars missing (NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY)",
-    );
+  if (typeof window === "undefined") {
+    throw new Error("The Dex client only runs in the browser");
   }
-  _client = createClient(url, key, {
+  // supabase-js insists on a key; the proxy ignores it.
+  _client = createClient(`${window.location.origin}/api/dex`, "dex-proxy", {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return _client;

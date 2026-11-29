@@ -449,3 +449,24 @@ DROP POLICY IF EXISTS "price sources public read" ON card_price_sources;
 CREATE POLICY "price sources public read"
   ON card_price_sources FOR SELECT
   USING (true);
+
+------------------------------------------------------------------
+-- Server-only reads (keep LAST: it must run after every function above)
+-- The Dex reads through /api/dex with the service key, so the public anon key
+-- reads nothing. Same block as supabase/lock-anon-reads.sql; see that file.
+------------------------------------------------------------------
+REVOKE SELECT ON cards_catalog, card_prices, card_price_sources FROM anon, authenticated;
+
+DO $$
+DECLARE f regprocedure;
+BEGIN
+  FOR f IN
+    SELECT p.oid::regprocedure
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN ('search_catalog', 'list_sets', 'list_rarities')
+  LOOP
+    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, anon, authenticated', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', f);
+  END LOOP;
+END $$;

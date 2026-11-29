@@ -1,4 +1,5 @@
 import { numberCandidates } from "~/shared/card-number";
+import { MAX_HISTORY_ID_LIST, MAX_ID_LIST } from "~/shared/dex-proxy";
 import { parsePrintedNumber, printedNumberForms, rankScanMatches } from "~/shared/scan-match";
 
 // Query parsing lives in shared/ so it can be tested without a Nuxt runtime.
@@ -520,7 +521,7 @@ export const useCardCatalog = () => {
     const missing = cards.filter((c) => !c.price).map((c) => c.productId);
     if (!supabase || missing.length === 0) return cards;
     const best = new Map<number, any>();
-    const CHUNK = 200;
+    const CHUNK = MAX_ID_LIST;
     for (let i = 0; i < missing.length; i += CHUNK) {
       const { data, error } = await supabase
         .from("card_price_sources")
@@ -700,7 +701,7 @@ export const useCardCatalog = () => {
     await ensureRate();
     // PostgREST .in() supports a few thousand IDs per call, but chunking
     // keeps URLs short and stays well under any proxy limits.
-    const CHUNK = 200;
+    const CHUNK = MAX_ID_LIST;
     const all: CatalogMatch[] = [];
     for (let i = 0; i < productIds.length; i += CHUNK) {
       const chunk = productIds.slice(i, i + CHUNK);
@@ -732,7 +733,7 @@ export const useCardCatalog = () => {
   ): Promise<Map<number, string>> => {
     const dates = new Map<number, string>();
     if (!supabase || productIds.length === 0) return dates;
-    const CHUNK = 200;
+    const CHUNK = MAX_ID_LIST;
     for (let i = 0; i < productIds.length; i += CHUNK) {
       const { data, error } = await supabase
         .from("cards_catalog")
@@ -809,7 +810,7 @@ export const useCardCatalog = () => {
     await ensureRate();
 
     const uniqueIds = [...new Set(productIds)];
-    const CHUNK = 200;
+    const CHUNK = MAX_HISTORY_ID_LIST; // the Dex proxy's cap
     for (let i = 0; i < uniqueIds.length; i += CHUNK) {
       const chunk = uniqueIds.slice(i, i + CHUNK);
       const { data, error } = await supabase
