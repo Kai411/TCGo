@@ -190,16 +190,14 @@
       <button
         v-if="ebayAvailable"
         type="button"
-        class="btn"
+        class="btn text-ink dark:text-white"
         aria-label="Listings on eBay"
         aria-haspopup="dialog"
         :disabled="ebayLoading"
         @click="emit('open-ebay')"
       >
-        <!-- eBay's four-colour wordmark, set in type rather than an image. -->
-        <span class="text-[1.15rem] font-bold leading-none tracking-[-0.04em]" aria-hidden="true"
-          ><span class="text-[#e53238]">e</span><span class="text-[#0064d2]">b</span><span class="text-[#f5af02]">a</span><span class="text-[#86b817]">y</span></span
-        >
+        <!-- Plain names in our own type until the programmes grant logo use. -->
+        <span class="truncate">eBay</span>
       </button>
 
       <a
@@ -209,7 +207,7 @@
         class="btn"
         aria-label="View on TCGplayer (opens in a new tab)"
       >
-        <span class="text-[0.8rem] font-extrabold uppercase leading-none tracking-tight text-ink dark:text-white" aria-hidden="true">TCG<span class="text-[#1d4ed8] dark:text-sky-400">player</span></span>
+        <span class="truncate text-ink dark:text-white">TCGplayer</span>
       </a>
       </div>
     </div>
