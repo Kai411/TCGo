@@ -454,12 +454,17 @@
 
       <template v-else>
         <div class="flex items-center justify-between mb-4 gap-3">
-          <h2 class="eyebrow">Search results</h2>
+          <h2 class="eyebrow tabular-price">
+            {{ searchTotal.toLocaleString("en-US") }} Result{{ searchTotal === 1 ? "" : "s" }}
+          </h2>
           <div class="flex items-center gap-3">
+            <!-- The total is the title now; this only says how many are on
+                 screen, and only while more are still to load. -->
             <span
+              v-if="refreshing || searchResults.length < searchTotal"
               class="text-xs text-ink-soft dark:text-zinc-500 tabular-price"
             >
-              {{ refreshing ? "Searching…" : `${searchResults.length} of ${searchTotal}` }}
+              {{ refreshing ? "Searching…" : `${searchResults.length} shown` }}
             </span>
             <button
               type="button"
@@ -993,6 +998,10 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   // Not while they are still typing, though.
   if (!opts.typing) dismissKeyboard();
   appliedQuery.value = searchInput.value;
+  // Spin now, not after the set list arrives. On a first visit that list
+  // (/api/catalog/facets, four aggregates over the whole catalogue) can take
+  // seconds, and with no spinner the page looked frozen and Enter did nothing.
+  searchLoading.value = true;
   // The set list is what turns "ssp" into Surging Sparks.
   await loadDropdowns();
   if (request !== searchRequest) return;
@@ -1006,6 +1015,7 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   ) {
     // Nothing left to search for: an emptied box (or reset filters) means
     // "back to my collection", not "keep the last results on screen".
+    searchLoading.value = false;
     if (hasRunSearch.value) clearSearch();
     return;
   }
