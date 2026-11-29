@@ -1,5 +1,6 @@
 import { numberCandidates } from "~/shared/card-number";
 import { parsePrintedNumber, printedNumberForms, rankScanMatches } from "~/shared/scan-match";
+import { pickUsdPrice } from "~/shared/price-pick";
 
 // Query parsing lives in shared/ so it can be tested without a Nuxt runtime.
 // Re-exported here because both search surfaces reach it through this module.
@@ -80,17 +81,6 @@ export interface SecondaryPrice {
   high: number | null;
   fetchedAt: string | null;
 }
-
-// TCGPlayer publishes per-subtype prices. We prefer Holofoil → Normal →
-// Reverse Holofoil; for a sealed product the only key is usually "Normal".
-const SUBTYPE_PREFERENCE = [
-  "Holofoil",
-  "Normal",
-  "Reverse Holofoil",
-  "1st Edition Holofoil",
-  "1st Edition Normal",
-  "Unlimited Holofoil",
-];
 
 export interface CatalogPrice {
   // Current market price, MYR.
@@ -228,33 +218,14 @@ export const buildPriceTrend = (
 // Pull the best market price out of the card_prices.prices JSONB and
 // convert to MYR. Returns null if nothing usable was published.
 const pickPrice = (prices: Record<string, any> | null | undefined): CatalogPrice | null => {
-  if (!prices || typeof prices !== "object") return null;
-  for (const subtype of SUBTYPE_PREFERENCE) {
-    const block = prices[subtype];
-    if (!block) continue;
-    const market = block.market ?? block.mid ?? null;
-    if (market == null) continue;
-    return {
-      market: toMyr(market),
-      subtype,
-      low: toMyr(block.low ?? market),
-      high: toMyr(block.high ?? market),
-    };
-  }
-  // Fallback: any subtype with a usable market value.
-  for (const [subtype, block] of Object.entries(prices)) {
-    const b = block as any;
-    if (!b) continue;
-    const market = b.market ?? b.mid ?? null;
-    if (market == null) continue;
-    return {
-      market: toMyr(market),
-      subtype,
-      low: toMyr(b.low ?? market),
-      high: toMyr(b.high ?? market),
-    };
-  }
-  return null;
+  const usd = pickUsdPrice(prices);
+  if (!usd) return null;
+  return {
+    market: toMyr(usd.market),
+    subtype: usd.subtype,
+    low: toMyr(usd.low),
+    high: toMyr(usd.high),
+  };
 };
 
 // TCGPlayer's CDN serves the same product image at multiple widths by

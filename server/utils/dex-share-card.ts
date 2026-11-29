@@ -1,0 +1,102 @@
+/**
+ * One Dex card, as a shared link needs it: name, set, rarity, art and the
+ * MYR price, read on the server straight from Supabase's REST API with the
+ * public key (the same rows the page itself reads in the browser).
+ *
+ * Price rule as on the page: TCGPlayer whenever it has a price, the second
+ * source (card_price_sources) only when it has none, never blended.
+ */
+import { pickUsdPrice } from "~/shared/price-pick";
+import type { DexShareCard } from "~/shared/dex-share";
+
+export interface DexShareRow extends DexShareCard {
+  productId: number;
+  imageUrl: string | null;
+}
+
+const cache = new Map<number, { at: number; row: DexShareRow | null }>();
+const TTL_MS = 30 * 60 * 1000;
+
+const supabase = () => {
+  const config = useRuntimeConfig();
+  const url = (config.public.supabaseUrl as string) || (config.supabaseUrl as string) || "";
+  const key =
+    (config.public.supabaseAnonKey as string) || (config.supabaseServiceKey as string) || "";
+  return url && key ? { url, key } : null;
+};
+
+const rate = async (path: "/api/fx/usd-myr" | "/api/fx/eur-myr", fallback: number) => {
+  try {
+    const res = await $fetch<{ rate: number }>(path);
+    return res?.rate > 0 ? res.rate : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+const load = async (productId: number): Promise<DexShareRow | null> => {
+  const db = supabase();
+  if (!db) return null;
+  const headers = { apikey: db.key, Authorization: `Bearer ${db.key}` };
+
+  const rows = await $fetch<any[]>(`${db.url}/rest/v1/cards_catalog`, {
+    headers,
+    query: {
+      select: "product_id,name,group_name,number,rarity,image_url,card_prices(prices)",
+      product_id: `eq.${productId}`,
+      limit: 1,
+    },
+    timeout: 4000,
+  });
+  const row = rows?.[0];
+  if (!row) return null;
+
+  const prices = Array.isArray(row.card_prices)
+    ? row.card_prices[0]?.prices
+    : row.card_prices?.prices;
+  const usd = pickUsdPrice(prices);
+  let priceMyr: number | null = usd ? round(usd.market * (await rate("/api/fx/usd-myr", 4.7))) : null;
+
+  if (priceMyr == null) {
+    try {
+      const second = await $fetch<any[]>(`${db.url}/rest/v1/card_price_sources`, {
+        headers,
+        query: {
+          select: "currency,market",
+          product_id: `eq.${productId}`,
+          order: "market.desc",
+          limit: 1,
+        },
+        timeout: 3000,
+      });
+      const s = second?.[0];
+      if (s?.market != null) {
+        const fx = s.currency === "EUR" ? await rate("/api/fx/eur-myr", 5.1) : await rate("/api/fx/usd-myr", 4.7);
+        priceMyr = round(Number(s.market) * fx);
+      }
+    } catch {
+      // No second source: the link just goes without a price.
+    }
+  }
+
+  return {
+    productId: row.product_id,
+    name: row.name ?? "",
+    number: row.number ?? null,
+    setName: row.group_name ?? null,
+    rarity: row.rarity ?? null,
+    imageUrl: row.image_url ?? null,
+    priceMyr,
+  };
+};
+
+export const fetchDexShareCard = async (productId: number): Promise<DexShareRow | null> => {
+  const hit = cache.get(productId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.row;
+  const row = await load(productId);
+  cache.set(productId, { at: Date.now(), row });
+  if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  return row;
+};
