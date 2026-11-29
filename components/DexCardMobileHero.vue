@@ -170,7 +170,7 @@
         <span class="sr-only" aria-live="polite">{{ copied ? "Link copied" : "" }}</span>
       </button>
       </div>
-      <div class="grid gap-2" :class="ebayAvailable ? 'grid-cols-3' : 'grid-cols-2'">
+      <div v-if="SHOW_LINKS_ROW" class="grid gap-2" :class="ebayAvailable ? 'grid-cols-3' : 'grid-cols-2'">
       <button
         type="button"
         class="btn relative"
@@ -296,6 +296,9 @@ import {
   CONFIDENCE_LABEL,
   type Confidence,
 } from "~/shared/price-confidence";
+
+/** Second row (TCGo, eBay, TCGplayer) hidden for now (kai 2026-11-29). */
+const SHOW_LINKS_ROW = false;
 
 const props = defineProps<{
   card: CatalogMatch;
