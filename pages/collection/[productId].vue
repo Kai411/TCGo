@@ -384,7 +384,7 @@
         </div>
       </section>
 
-      <section class="panel surface rounded-2xl mt-6 p-5 sm:p-6 lg:mt-8">
+      <section class="panel surface rounded-2xl mt-2 p-5 sm:p-6 lg:mt-8">
         <div class="flex flex-wrap items-center justify-end gap-4 lg:items-start lg:justify-between">
           <div>
             <span class="eyebrow hidden lg:inline-block">Price history</span>

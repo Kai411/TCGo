@@ -28,7 +28,7 @@
         </svg>
       </button>
 
-      <div class="relative w-[58%] max-w-[15rem]">
+      <div class="relative w-[44%] max-w-[11.5rem]">
         <div
           class="absolute inset-x-5 bottom-0 h-1/2 rounded-full bg-black/20 blur-2xl dark:bg-black/50"
           aria-hidden="true"
@@ -43,24 +43,24 @@
 
     <!-- Identity left, price right: the two things someone opens this page
          to read, side by side on the first screen. -->
-    <div class="mt-6 flex items-start justify-between gap-3">
+    <div class="mt-4 flex items-start justify-between gap-3">
       <div class="min-w-0 flex-1">
         <h1
-          class="font-display text-xl font-bold leading-tight tracking-tight text-ink [overflow-wrap:anywhere] dark:text-white"
+          class="text-base font-bold leading-snug tracking-tight text-ink [overflow-wrap:anywhere] dark:text-white"
         >
           {{ card.name }}
         </h1>
         <NuxtLink
           :to="`/collection?set=${encodeURIComponent(card.setName)}`"
-          class="mt-1 line-clamp-2 self-start text-label font-medium leading-snug text-ink-muted transition-colors hover:text-pokemon-red dark:text-zinc-400"
+          class="mt-0.5 line-clamp-1 self-start text-xs font-medium leading-snug text-ink-muted transition-colors hover:text-pokemon-red dark:text-zinc-400"
           :aria-label="`See other cards from ${card.setName}`"
         >
           {{ card.setName }}
           <svg class="-mt-0.5 inline-block h-3.5 w-3.5 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
         </NuxtLink>
-        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div class="mt-1 flex flex-wrap items-center gap-1">
           <span
-            v-if="card.number"
+            v-if="card.number && !card.name.includes(card.number)"
             class="mr-0.5 text-xs text-ink-soft tabular-price dark:text-zinc-500"
             >{{ card.number }}</span
           >
@@ -91,16 +91,16 @@
         </div>
         <p
           v-if="headlinePrice !== null"
-          class="mt-1 whitespace-nowrap text-[1.75rem] font-extrabold leading-none tracking-tight text-ink tabular-price dark:text-white"
+          class="mt-1 whitespace-nowrap text-2xl font-extrabold leading-none tracking-tight text-ink tabular-price dark:text-white"
         >
-          <span class="mr-0.5 text-sm font-bold text-ink-muted dark:text-zinc-400">RM</span>{{ formatMyr(headlinePrice) }}
+          <span class="mr-0.5 text-xs font-bold text-ink-muted dark:text-zinc-400">RM</span>{{ formatMyr(headlinePrice) }}
         </p>
         <p v-else class="mt-1.5 text-base font-bold text-ink-muted dark:text-zinc-300">
           Price unavailable
         </p>
         <p
           v-if="trend && trend.changePct !== null && trend.points.length >= 2"
-          class="mt-1.5 inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold tabular-price"
+          class="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold tabular-price"
           :class="
             trend.changePct >= 0
               ? 'text-emerald-600 dark:text-emerald-400'
@@ -130,83 +130,73 @@
       :note="lowConfidenceNote"
     />
 
-    <!-- The page's four actions as one strip: equal weight, thumb height,
-         label under icon like a native action row. -->
-    <div
-      class="mt-5 grid divide-x divide-black/[0.06] rounded-2xl border border-black/[0.07] bg-white dark:divide-white/[0.07] dark:border-white/[0.08] dark:bg-white/[0.03]"
-      :class="ebayAvailable ? 'grid-cols-4' : 'grid-cols-3'"
-    >
+    <!-- Four separate buttons in two rows (kai's reference): the wide one
+         in each row carries a word, the narrow one is a mark. One line each,
+         44px tall, so the chart still starts on the first screen. -->
+    <div class="mt-4 grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
       <button
         type="button"
-        class="action"
+        class="btn"
+        :class="inCollection ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink dark:text-white'"
         :disabled="!inCollection && collectionDisabled"
         :aria-haspopup="inCollection ? 'dialog' : undefined"
         @click="inCollection ? (optionsOpen = true) : emit('collect')"
       >
-        <span
-          class="action-icon"
-          :class="inCollection ? 'text-emerald-600 dark:text-emerald-400' : 'text-pokemon-blue dark:text-sky-300'"
-        >
-          <div
-            v-if="collectionBusy"
-            class="h-5 w-5 animate-spin rounded-full border-2 border-current/25 border-t-current"
-            aria-hidden="true"
-          />
-          <CollectedBadge v-else-if="inCollection" :quantity="ownedQuantity" size="sm" />
-          <svg v-else class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <div
+          v-if="collectionBusy"
+          class="h-4 w-4 animate-spin rounded-full border-2 border-current/25 border-t-current"
+          aria-hidden="true"
+        />
+        <CollectedBadge v-else-if="inCollection" :quantity="ownedQuantity" size="sm" />
+        <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span class="truncate">
+          <template v-if="inCollection">In my Dex<span v-if="ownedQuantity > 1" class="tabular-price"> ×{{ ownedQuantity }}</span></template>
+          <template v-else-if="signedIn && collectionLabel.startsWith('Checking')">Checking…</template>
+          <template v-else>Collect</template>
         </span>
-        <span
-          class="action-label"
-          :class="inCollection ? 'text-emerald-700 dark:text-emerald-400' : 'text-pokemon-blue dark:text-sky-300'"
-        >
-          <template v-if="inCollection">
-            In my Dex<span v-if="ownedQuantity > 1" class="tabular-price"> ×{{ ownedQuantity }}</span>
-          </template>
-          <template v-else>{{ signedIn ? collectionLabel.replace("Checking your Dex…", "Checking…") : "Add to Dex" }}</template>
-        </span>
+      </button>
+
+      <button type="button" class="btn text-ink dark:text-white" aria-label="Share" @click="share">
+        <svg v-if="!copied" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="2.5" />
+          <circle cx="6" cy="12" r="2.5" />
+          <circle cx="18" cy="19" r="2.5" />
+          <path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" />
+        </svg>
+        <svg v-else class="h-5 w-5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+        <span class="sr-only" aria-live="polite">{{ copied ? "Link copied" : "" }}</span>
       </button>
 
       <button
         v-if="ebayAvailable"
         type="button"
-        class="action"
+        class="btn text-ink dark:text-white"
         aria-haspopup="dialog"
         :disabled="ebayLoading"
         @click="emit('open-ebay')"
       >
-        <span class="action-icon text-ink dark:text-white">
-          <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9-9-9Z" />
-            <circle cx="8" cy="8" r="1.5" />
-          </svg>
-        </span>
-        <span class="action-label text-ink dark:text-white">eBay</span>
+        <span class="truncate">Listings on</span>
+        <!-- eBay's four-colour wordmark, set in type rather than an image. -->
+        <span class="-ml-0.5 text-[1.05rem] font-bold leading-none tracking-[-0.04em]"
+          ><span class="text-[#e53238]">e</span><span class="text-[#0064d2]">b</span><span class="text-[#f5af02]">a</span><span class="text-[#86b817]">y</span></span
+        >
       </button>
 
-      <button type="button" class="action" @click="emit('jump-listings')">
-        <span class="action-icon relative text-ink dark:text-white">
-          <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 8h16l-1.2 10.2A2 2 0 0 1 16.8 20H7.2a2 2 0 0 1-2-1.8L4 8Z" />
-            <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-          </svg>
-          <span
-            v-if="listingCount > 0"
-            class="absolute -right-2 -top-1 min-w-[18px] rounded-full bg-pokemon-red px-1 text-center text-2xs font-bold leading-[18px] text-white tabular-price"
-            >{{ listingCount > 99 ? "99+" : listingCount }}</span
-          >
-        </span>
-        <span class="action-label text-ink dark:text-white">On TCGo</span>
-      </button>
-
-      <button type="button" class="action" @click="share">
-        <span class="action-icon text-ink dark:text-white">
-          <svg v-if="!copied" class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v12M7 8l5-5 5 5" />
-            <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-          </svg>
-          <svg v-else class="h-[22px] w-[22px] text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
-        </span>
-        <span class="action-label text-ink dark:text-white" aria-live="polite">{{ copied ? "Link copied" : "Share" }}</span>
+      <button
+        type="button"
+        class="btn relative"
+        :class="!ebayAvailable && 'col-span-2'"
+        :aria-label="listingCount ? `${listingCount} TCGo listings` : 'TCGo listings'"
+        @click="emit('jump-listings')"
+      >
+        <img src="~/assets/images/tcgo-wordmark.png" alt="" class="h-[15px] w-auto dark:hidden" />
+        <img src="~/assets/images/tcgo-wordmark-white.png" alt="" class="hidden h-[15px] w-auto dark:block" />
+        <span
+          v-if="listingCount > 0"
+          class="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-pokemon-red px-1 text-center text-2xs font-bold leading-[18px] text-white tabular-price"
+          aria-hidden="true"
+          >{{ listingCount > 99 ? "99+" : listingCount }}</span
+        >
       </button>
     </div>
 
@@ -389,14 +379,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 </script>
 
 <style scoped>
-.action {
-  @apply flex min-h-[4.25rem] flex-col items-center justify-center gap-1 px-1 py-2.5 transition-[background-color,transform] duration-150 ease-out first:rounded-l-2xl last:rounded-r-2xl hover:bg-black/[0.03] active:scale-[0.97] active:bg-black/[0.04] disabled:opacity-60 dark:hover:bg-white/[0.04] dark:active:bg-white/[0.06];
-}
-.action-icon {
-  @apply flex h-6 items-center justify-center;
-}
-.action-label {
-  @apply max-w-full truncate text-xs font-semibold leading-tight;
+.btn {
+  @apply inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-black/[0.12] bg-white/70 px-3 text-sm font-semibold transition-[background-color,transform] duration-150 ease-out hover:bg-white active:scale-[0.97] disabled:opacity-60 dark:border-white/[0.14] dark:bg-white/[0.04] dark:hover:bg-white/[0.08];
 }
 .sheet-row {
   @apply flex min-h-14 w-full items-center gap-3 text-left text-sm font-semibold text-ink transition-opacity active:opacity-60 disabled:opacity-50 dark:text-white;
