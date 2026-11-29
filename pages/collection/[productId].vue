@@ -590,9 +590,6 @@
             >
               Cards you may also like
             </h2>
-            <p class="mt-1 text-sm text-ink-muted dark:text-zinc-400">
-              Related printings and notable cards from {{ card.setName }}.
-            </p>
           </div>
           <NuxtLink
             :to="`/collection?set=${encodeURIComponent(card.setName)}`"
@@ -614,64 +611,49 @@
           </NuxtLink>
         </div>
 
+        <!-- The Dex's own list: the same flat hairline grid and tiles as
+             search results (pages/collection/index.vue), edge to edge on a
+             phone. An owned card shows its copies; the rest an add button. -->
         <div
           v-if="relatedLoading"
-          class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          class="-mx-4 grid grid-cols-3 overflow-hidden border-y border-black/[0.06] dark:border-white/[0.08] lg:mx-0 lg:grid-cols-5 lg:rounded-xl lg:border-x"
           aria-label="Loading recommended cards"
         >
           <div
-            v-for="index in 5"
+            v-for="index in 6"
             :key="index"
-            class="surface overflow-hidden rounded-xl border border-black/[0.06] dark:border-white/[0.08]"
+            :class="index === 6 ? 'lg:hidden' : ''"
+            class="p-2.5 shadow-[1px_0_0_0_rgba(0,0,0,0.06),0_1px_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.08),0_1px_0_0_rgba(255,255,255,0.08)] sm:p-3"
           >
             <div
-              class="aspect-[2.5/3.5] animate-pulse bg-black/[0.05] dark:bg-white/[0.05]"
+              class="mx-auto aspect-[2.5/3.5] w-[86%] animate-pulse rounded-[6px] bg-black/[0.05] dark:bg-white/[0.05]"
             />
-            <div class="space-y-2.5 p-3">
-              <div
-                class="h-3.5 w-2/3 animate-pulse rounded bg-black/[0.06] dark:bg-white/[0.06]"
-              />
-              <div
-                class="h-2.5 w-full animate-pulse rounded bg-black/[0.05] dark:bg-white/[0.05]"
-              />
-              <div
-                class="h-4 w-1/2 animate-pulse rounded bg-black/[0.06] dark:bg-white/[0.06]"
-              />
+            <div class="mt-2.5 space-y-1.5">
+              <div class="h-3 w-2/3 animate-pulse rounded bg-black/[0.06] dark:bg-white/[0.06]" />
+              <div class="h-2 w-full animate-pulse rounded bg-black/[0.05] dark:bg-white/[0.05]" />
+              <div class="h-3 w-1/2 animate-pulse rounded bg-black/[0.06] dark:bg-white/[0.06]" />
             </div>
           </div>
         </div>
 
         <div
           v-else
-          class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          class="-mx-4 grid grid-cols-3 overflow-hidden border-y border-black/[0.06] dark:border-white/[0.08] lg:mx-0 lg:grid-cols-5 lg:rounded-xl lg:border-x"
         >
-          <div
-            v-for="relatedCard in relatedCards"
+          <!-- Six fill two rows of three on a phone; desktop's row of five
+               leaves the sixth out. -->
+          <CollectionOwnedTile
+            v-for="(relatedCard, index) in relatedCards"
             :key="relatedCard.productId"
-            class="relative"
-            :aria-busy="relatedBusyIds.has(relatedCard.productId)"
-          >
-            <CollectionItemCard
-              :card="relatedCard"
-              :in-collection="isInCollection(relatedCard.productId)"
-              :quantity="quantityOf(relatedCard.productId)"
-              :class="
-                relatedBusyIds.has(relatedCard.productId)
-                  ? 'pointer-events-none opacity-55'
-                  : ''
-              "
-              @toggle="handleRelatedToggle(relatedCard.productId)"
-            />
-            <div
-              v-if="relatedBusyIds.has(relatedCard.productId)"
-              class="pointer-events-none absolute bottom-2.5 right-2.5 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-pokemon-blue text-white shadow-sm"
-              aria-hidden="true"
-            >
-              <div
-                class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white"
-              />
-            </div>
-          </div>
+            :card="relatedCard"
+            :quantity="quantityOf(relatedCard.productId)"
+            :busy="relatedBusyIds.has(relatedCard.productId)"
+            addable
+            readonly
+            :class="index === 5 ? 'lg:hidden' : ''"
+            class="shadow-[1px_0_0_0_rgba(0,0,0,0.06),0_1px_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_0_rgba(255,255,255,0.08),0_1px_0_0_rgba(255,255,255,0.08)]"
+            @add="handleRelatedToggle(relatedCard.productId)"
+          />
         </div>
       </section>
     </template>
@@ -1100,7 +1082,7 @@ const loadRelated = async (
   const request = ++relatedRequest;
   relatedLoading.value = true;
   try {
-    const nextCards = await withSecondaryPrices(await getRelatedCards(sourceCard, 5));
+    const nextCards = await withSecondaryPrices(await getRelatedCards(sourceCard, 6));
     if (
       request === relatedRequest &&
       detailRequestAtStart === detailRequest &&
