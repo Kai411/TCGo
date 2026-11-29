@@ -22,6 +22,8 @@ A Pokémon TCG marketplace for Malaysia: fixed-price listings (Shop), auctions, 
 | Hosting | Netlify (builds PR previews) |
 | Node | 22 (`.nvmrc`) |
 
+Anti-scraping (decided by kai 2026-11-29): the browser never talks to Supabase. The Dex's Supabase client points at our own `/api/dex` proxy (`server/api/dex/rest/v1/[...path].ts`), which forwards only bounded Dex-shaped requests (rules and caps in `shared/dex-proxy.ts`) using the service key. After the proxy is deployed, `supabase/lock-anon-reads.sql` removes the anon key's read access (it also sits at the end of `schema.sql`; run it again after adding any new search function). Netlify's code-based per-IP rate limits (Free plan: 2 rules) live in `netlify/edge-functions/`: one for `/api/dex/*`, one for the open auth, staff login, eBay and Collectr routes. A new Dex query must fit the proxy's caps (60 rows a page, 2,000 rows deep, 100 ids or 50 histories per request) or it gets a 400. This slows copying down but doesn't stop it: someone with many IPs, or a real browser left clicking, can still collect the data over time.
+
 Server environment variables come from `runtimeConfig` in `nuxt.config.ts` (camelCase key becomes `NUXT_` + SNAKE_CASE). Ask kai for values; never commit them or paste them in issues, PRs or chat. `NUXT_PUBLIC_SITE_URL` must be set on any new host because Billplz callbacks and Stripe return URLs are built from it.
 
 ## Branches and PRs
