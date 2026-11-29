@@ -1,7 +1,11 @@
 <template>
   <div class="max-w-6xl mx-auto">
+    <!-- Phone: the hero below carries an icon-only back button, so this
+         labelled one is desktop only — except while loading or on "not
+         found", where there is no hero yet. -->
     <button
       type="button"
+      :class="card && !loading ? 'hidden lg:inline-flex' : ''"
       class="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm lg:mb-5 lg:min-h-0 font-semibold text-ink-muted dark:text-zinc-400 hover:text-ink dark:hover:text-white transition-colors"
       @click="goBack"
     >
@@ -40,8 +44,33 @@
     </div>
 
     <template v-else>
+      <DexCardMobileHero
+        class="lg:hidden"
+        :card="card"
+        :secondary="secondary"
+        :trend="trend"
+        :range-label="selectedRangeLabel"
+        :confidence="confidence"
+        :low-confidence-note="lowConfidenceNote"
+        :in-collection="inCollection"
+        :owned-quantity="ownedQuantity"
+        :collection-busy="collectionBusy"
+        :collection-label="collectionButtonLabel"
+        :collection-disabled="collectionBusy || (!!user && collectionLoading)"
+        :signed-in="!!user"
+        :listing-count="activeRawListings.length + activeGradedListings.length"
+        :ebay-available="ebayState !== 'hidden'"
+        :ebay-loading="ebayState === 'loading'"
+        @back="goBack"
+        @collect="handleCollectionToggle"
+        @increment="handleCollectionIncrement"
+        @decrement="handleCollectionDecrement"
+        @open-ebay="ebayOpen = true"
+        @jump-listings="jumpToListings"
+      />
+
       <section
-        class="panel surface relative overflow-hidden rounded-3xl border border-black/[0.06] dark:border-white/[0.08]"
+        class="panel surface relative hidden overflow-hidden rounded-3xl lg:block border border-black/[0.06] dark:border-white/[0.08]"
       >
         <div
           class="pointer-events-none absolute hidden lg:block -right-24 -top-24 h-72 w-72 rounded-full bg-pokemon-red/[0.08] blur-3xl dark:bg-pokemon-red/[0.12]"
@@ -212,53 +241,12 @@
                   </button>
                 </div>
 
-                <!-- Low or no confidence says why up front: the ? alone is
-                     easy to miss, and this is when the reason matters. -->
-                <p
-                  v-if="!confidenceOpen && lowConfidenceNote"
-                  class="mt-2 max-w-sm text-caption leading-relaxed text-amber-700 dark:text-amber-300"
-                >
-                  {{ lowConfidenceNote }}
-                  <button
-                    type="button"
-                    class="font-semibold underline underline-offset-2"
-                    aria-controls="price-confidence-why"
-                    @click="confidenceOpen = true"
-                  >
-                    Why?
-                  </button>
-                </p>
-                <div
-                  v-if="confidenceOpen"
+                <PriceConfidenceWhy
                   id="price-confidence-why"
-                  class="mt-2 max-w-sm rounded-xl border border-black/[0.08] bg-canvas-sunken p-3 dark:border-white/[0.10] dark:bg-white/[0.04]"
-                >
-                  <p
-                    class="text-micro font-semibold text-ink-soft dark:text-zinc-500"
-                  >
-                    Why {{ CONFIDENCE_LABEL[confidence.level].toLowerCase() }}
-                  </p>
-                  <ul class="mt-1.5 space-y-1">
-                    <li
-                      v-for="reason in confidence.reasons"
-                      :key="reason"
-                      class="flex gap-1.5 text-caption leading-relaxed text-ink-muted dark:text-zinc-300"
-                    >
-                      <span
-                        class="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-current opacity-50"
-                        aria-hidden="true"
-                      />
-                      <span>{{ reason }}</span>
-                    </li>
-                  </ul>
-                  <p
-                    class="mt-2 border-t border-black/[0.06] pt-2 text-micro leading-relaxed text-ink-soft dark:border-white/[0.08] dark:text-zinc-500"
-                  >
-                    A guide, not an appraisal. We weigh how recently the price
-                    was checked, how steady it has been, and whether live
-                    listings agree.
-                  </p>
-                </div>
+                  v-model:open="confidenceOpen"
+                  :confidence="confidence"
+                  :note="lowConfidenceNote"
+                />
               <div class="mt-2 flex items-center justify-between gap-4">
               <div class="min-w-0">
                 <p
@@ -397,11 +385,13 @@
       </section>
 
       <section class="panel surface rounded-2xl mt-6 p-5 sm:p-6 lg:mt-8">
-        <div class="flex flex-wrap items-center justify-between gap-4 lg:items-start">
+        <div class="flex flex-wrap items-center justify-end gap-4 lg:items-start lg:justify-between">
           <div>
             <span class="eyebrow hidden lg:inline-block">Price history</span>
+            <!-- Phone: the range switch alone, right-aligned (kai's mockup);
+                 the heading stays for screen readers. -->
             <h2
-              class="text-lg font-bold tracking-tight text-ink dark:text-white lg:mt-1 lg:text-xl"
+              class="sr-only text-lg font-bold tracking-tight text-ink dark:text-white lg:not-sr-only lg:mt-1 lg:text-xl"
             >
               Raw card trend
             </h2>
@@ -540,7 +530,10 @@
            smaller half of the market and never the cheapest way to own the
            card — a reader could see three slabs and conclude nobody was
            selling it. -->
-      <section class="panel surface rounded-2xl mt-6 p-5 sm:p-6">
+      <section
+        id="tcgo-listings"
+        class="panel surface rounded-2xl mt-6 scroll-mt-20 p-5 sm:p-6"
+      >
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <span class="eyebrow">Ungraded prices</span>
@@ -874,11 +867,51 @@
       </section>
 
       <!-- Below TCGo's own listings: eBay asking prices, a separate source. -->
-      <EbayListings
-        :name="card.name"
-        :number="card.number"
-        :language="card.language"
+      <!-- Desktop: an ordinary section here. Phone: the same component,
+           mounted once, becomes a bottom sheet opened from the eBay action,
+           so the action knows whether eBay has anything before it is shown
+           and the listings are fetched once. -->
+      <!-- Moved to <body> on phones: the page wrapper's enter animation
+           leaves a transform that would trap a fixed sheet inside it. -->
+      <Teleport to="body" :disabled="!isPhone">
+      <div
+        class="dex-ebay-backdrop lg:hidden"
+        :class="{ 'is-open': ebayOpen }"
+        aria-hidden="true"
+        @click="ebayOpen = false"
       />
+      <div
+        class="dex-ebay-sheet"
+        :class="{ 'is-open': ebayOpen }"
+        :role="ebayOpen ? 'dialog' : undefined"
+        :aria-modal="ebayOpen ? 'true' : undefined"
+        aria-labelledby="ebay-listings-title"
+        @keydown.esc="ebayOpen = false"
+      >
+        <div class="sticky top-0 z-10 flex items-center justify-end bg-inherit pt-2 lg:hidden">
+          <span
+            class="absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-black/15 dark:bg-white/20"
+            aria-hidden="true"
+          />
+          <button
+            ref="ebayClose"
+            type="button"
+            class="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-black/[0.05] active:scale-[0.96] dark:text-zinc-400 dark:hover:bg-white/[0.08]"
+            aria-label="Close eBay listings"
+            @click="ebayOpen = false"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <EbayListings
+          class="max-lg:!mt-0"
+          :name="card.name"
+          :number="card.number"
+          :language="card.language"
+          @state="ebayState = $event"
+        />
+      </div>
+      </Teleport>
 
       <section v-if="relatedLoading || relatedCards.length" class="mt-10 pb-4">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -1552,6 +1585,48 @@ const handleRelatedToggle = async (id: number) => {
   }
 };
 
+// The phone hero's background: the card's own colours, painted by the layout
+// behind the nav and faded into the page. Same width the hero image uses.
+useCardTint(
+  computed(() => card.value?.imageUrl),
+  240,
+);
+
+// eBay: on a phone it opens as a sheet from the action strip; the strip hides
+// the action while eBay has nothing (not configured, outage, no match).
+const ebayState = ref<"loading" | "hidden" | "ready">("loading");
+const ebayOpen = ref(false);
+const ebayClose = ref<HTMLButtonElement | null>(null);
+useSheetScrollLock(ebayOpen);
+watch(ebayOpen, async (open) => {
+  if (!open) return;
+  await nextTick();
+  ebayClose.value?.focus({ preventScroll: true });
+});
+watch(productId, () => (ebayOpen.value = false));
+// Phone layout = below Tailwind's lg. Server render and first paint assume
+// desktop (sheet stays in place, hidden by CSS until opened anyway).
+const isPhone = ref(false);
+let stopPhoneQuery: (() => void) | undefined;
+onMounted(() => {
+  const query = window.matchMedia("(max-width: 1023.98px)");
+  const sync = () => {
+    isPhone.value = query.matches;
+    if (!query.matches) ebayOpen.value = false;
+  };
+  sync();
+  query.addEventListener("change", sync);
+  stopPhoneQuery = () => query.removeEventListener("change", sync);
+});
+onBeforeUnmount(() => stopPhoneQuery?.());
+
+const jumpToListings = () => {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document
+    .getElementById("tcgo-listings")
+    ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+};
+
 const goBack = () => {
   if (window.history.length > 1) {
     router.back();
@@ -1577,3 +1652,70 @@ useHead(() => ({
     : "Card Prices | TCGo Marketplace",
 }));
 </script>
+
+<style scoped>
+/* The eBay section as a phone bottom sheet. Same motion as BottomSheet.vue:
+   a strong ease-out in, a quicker exit. visibility keeps it out of the tab
+   order and the accessibility tree while closed. */
+@media (max-width: 1023.98px) {
+  .dex-ebay-sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 71;
+    margin: 0 auto;
+    max-width: 32rem;
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding: 0 1.25rem max(1rem, env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.12);
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s linear 200ms;
+  }
+  .dark .dex-ebay-sheet {
+    background: theme("colors.night.raised");
+  }
+  .dex-ebay-sheet.is-open {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      visibility 0s;
+  }
+  .dex-ebay-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgb(0 0 0 / 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease-out;
+  }
+  .dark .dex-ebay-backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+  .dex-ebay-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+    transition-duration: 280ms;
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  .dex-ebay-sheet {
+    transform: none;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out,
+      visibility 0s linear 150ms;
+  }
+  .dex-ebay-sheet.is-open {
+    opacity: 1;
+    transition: opacity 150ms ease-out;
+  }
+}
+</style>

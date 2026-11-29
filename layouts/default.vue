@@ -1,7 +1,22 @@
 <template>
   <div
-    class="min-h-screen bg-canvas dark:bg-canvas-inverse text-ink dark:text-zinc-100 transition-colors"
+    class="relative isolate min-h-screen bg-canvas dark:bg-canvas-inverse text-ink dark:text-zinc-100 transition-colors"
   >
+    <!-- A page can tint the top of the screen (the Dex card page takes it
+         from the card's art). It starts behind the see-through nav and fades
+         slowly into the page colour, never to a hard edge. Phones only for
+         now. -z-10 inside this isolated root: above the page colour, below
+         everything else. -->
+    <Transition name="page-tint">
+      <div
+        v-if="pageTint"
+        class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[680px] lg:hidden"
+        :style="{
+          background: `linear-gradient(180deg, hsl(${pageTint.top}) 0%, hsl(${pageTint.bottom}) 42%, hsl(${pageTint.bottom} / 0.75) 58%, hsl(${pageTint.bottom} / 0.4) 74%, hsl(${pageTint.bottom} / 0.14) 88%, hsl(${pageTint.bottom} / 0) 100%)`,
+        }"
+        aria-hidden="true"
+      />
+    </Transition>
     <AppNavbar />
     <EmailConfirmBar />
     <!-- pt-8 rather than py-8: the bottom padding already overrode the bottom half, so
@@ -62,4 +77,20 @@
 import { LEGAL_LINKS } from "~/shared/legal";
 
 const route = useRoute();
+const pageTint = usePageTint();
 </script>
+
+<style scoped>
+/* The tint arrives once the card's colours are read: fade it in rather than
+   pop, and out quickly on leave. Only opacity, so nothing moves. */
+.page-tint-enter-active {
+  transition: opacity 400ms ease-out;
+}
+.page-tint-leave-active {
+  transition: opacity 150ms ease-out;
+}
+.page-tint-enter-from,
+.page-tint-leave-to {
+  opacity: 0;
+}
+</style>

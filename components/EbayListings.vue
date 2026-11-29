@@ -207,7 +207,9 @@ const canSwitch = computed(
   () => usable(results.value.sold) && usable(results.value.active),
 );
 const data = computed(() => results.value[mode.value]);
-const loading = ref(false);
+// Starts true so the first state is "loading", not a "hidden" flash before
+// the fetch begins on mount.
+const loading = ref(!!props.name);
 // A photo that still fails falls back to the plain tile, not a broken icon.
 const brokenImages = reactive(new Set<string>());
 let request = 0;
@@ -219,6 +221,11 @@ const state = computed(() => {
   if (!data.value || !data.value.enabled || !data.value.ok) return "hidden";
   return "ready";
 });
+
+// The Dex card page's phone action strip shows its eBay button only while
+// there is something to open.
+const emit = defineEmits<{ state: ["loading" | "hidden" | "ready"] }>();
+watch(state, (value) => emit("state", value), { immediate: true });
 
 const fetchMode = (which: EbayMode) =>
   $fetch<EbayListingsResponse>("/api/ebay/listings", {
