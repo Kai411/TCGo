@@ -44,8 +44,7 @@
     </div>
 
     <template v-else>
-      <DexCardMobileHero
-        class="lg:hidden"
+      <DexCardHero
         :card="card"
         :secondary="secondary"
         :trend="trend"
@@ -67,399 +66,74 @@
         @decrement="handleCollectionDecrement"
         @open-ebay="ebayOpen = true"
         @jump-listings="jumpToListings"
-      />
-
-      <section
-        class="panel surface relative hidden overflow-hidden rounded-3xl lg:block border border-black/[0.06] dark:border-white/[0.08]"
       >
-        <div
-          class="pointer-events-none absolute hidden lg:block -right-24 -top-24 h-72 w-72 rounded-full bg-pokemon-red/[0.08] blur-3xl dark:bg-pokemon-red/[0.12]"
-          aria-hidden="true"
-        />
-        <div
-          class="pointer-events-none absolute hidden lg:block -bottom-32 left-1/4 h-72 w-72 rounded-full bg-pokemon-blue/[0.08] blur-3xl dark:bg-pokemon-blue/[0.12]"
-          aria-hidden="true"
-        />
-
-        <!-- Phone: a small card beside the title, chips and collection
-             control, then the price row across the full width. Every item is placed
-             explicitly because the info column below dissolves (`contents`)
-             into this grid. The second row is 1fr so the card's extra height
-             lands under the collection control instead of spreading the title
-             apart. -->
-        <div
-          class="panel-body relative grid grid-cols-[7.5rem_minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto] gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)] lg:grid-cols-[minmax(230px,310px)_1fr] lg:grid-rows-none lg:items-center lg:gap-10 lg:p-10"
-        >
-          <div
-            class="relative col-start-1 row-span-3 row-start-1 w-full self-start lg:row-span-1 lg:mx-0 lg:max-w-[310px] lg:self-auto"
-          >
-            <div
-              class="absolute inset-x-5 bottom-0 h-1/2 rounded-full bg-black/15 blur-2xl dark:bg-black/40"
-              aria-hidden="true"
-            />
-            <div
-              class="relative aspect-[2.5/3.5] overflow-hidden bg-canvas-sunken ring-1 ring-black/[0.08] shadow-card-hover transition-transform duration-300 ease-premium rounded-xl lg:rounded-[1.35rem] lg:-rotate-1 lg:hover:rotate-0 dark:bg-white/[0.04] dark:ring-white/[0.10]"
-            >
-              <CardImage :src="card.imageUrl" :alt="card.name" />
-            </div>
-          </div>
-
-          <div class="contents min-w-0 lg:flex lg:flex-col">
-            <!-- Chips left, collection control top-right. It used to sit
-                 beside the price at the foot of the column, which buried the
-                 one action on the page below the fold on narrow screens. -->
-            <!-- `contents` on a phone dissolves this wrapper so the chips and
-                 the button become siblings of everything below, which is what
-                 lets order-last move the button past them. From sm up it is an
-                 ordinary row again and the desktop layout is untouched. -->
-            <div
-              class="contents lg:flex lg:flex-wrap lg:items-start lg:justify-between lg:gap-3"
-            >
+        <section class="mt-3 lg:mt-7 lg:border-t lg:border-black/[0.06] lg:pt-6 lg:dark:border-white/[0.08]">
+          <!-- The range switch alone, right-aligned (kai's mockup): the price
+               and change are already beside the card. The heading stays for
+               screen readers. -->
+          <div class="flex items-center justify-end">
+            <h2 class="sr-only">Raw card trend</h2>
+            <div class="text-right">
               <div
-                class="col-start-2 row-start-2 mt-2.5 flex flex-wrap items-center gap-1.5 self-start lg:mt-0"
+                class="inline-flex rounded-full bg-canvas-sunken p-1 dark:bg-white/[0.05]"
+                role="group"
+                aria-label="Price history range"
               >
-                <span v-if="card.rarity" class="chip chip-gold">{{
-                  card.rarity
-                }}</span>
-                <span class="chip">{{ card.language }}</span>
-                <span v-if="card.price" class="chip">{{
-                  card.price.subtype
-                }}</span>
-              </div>
-
-              <!-- On a phone it sits beside the card under the chips, in space
-                   the card's height leaves empty anyway, so it never pushes
-                   the price down. -->
-              <div
-                class="col-start-2 row-start-3 mt-2.5 flex shrink-0 items-start gap-2 self-start lg:mt-0 lg:items-center lg:self-auto"
-              >
-                <!-- Owned: a status mark, not a button. The only action left
-                     (changing how many copies) sits with the price below. -->
-                <CollectedBadge v-if="inCollection" :quantity="ownedQuantity" size="sm" label />
-                <!-- Phone: a quiet tinted pill the same height as the chips'
-                     row rhythm, so it reads as an option rather than the
-                     page's headline. The pseudo-element keeps a 44px tap
-                     target. Desktop keeps the solid button. -->
                 <button
-                  v-if="!inCollection"
+                  v-for="option in availableRangeOptions"
+                  :key="option.days"
                   type="button"
-                  :disabled="collectionBusy || (!!user && collectionLoading)"
-                  class="relative inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-pokemon-blue/10 px-3 text-label font-semibold text-pokemon-blue transition-all before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] hover:bg-pokemon-blue/15 active:scale-[0.97] disabled:opacity-60 dark:bg-sky-400/15 dark:text-sky-300 lg:h-auto lg:min-w-[166px] lg:gap-2 lg:bg-pokemon-blue lg:px-5 lg:py-3 lg:text-sm lg:font-bold lg:text-white lg:shadow-sm lg:hover:-translate-y-0.5 lg:hover:bg-blue-700 lg:disabled:translate-y-0 lg:dark:bg-pokemon-blue lg:dark:text-white"
-                  @click="handleCollectionToggle"
+                  :disabled="option.disabled"
+                  class="inline-flex min-w-11 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+                  :class="
+                    selectedRange === option.days && !option.disabled
+                      ? 'bg-white text-ink shadow-pill dark:bg-zinc-700 dark:text-white'
+                      : 'text-ink-muted hover:text-ink dark:text-zinc-400 dark:hover:text-white'
+                  "
+                  :aria-pressed="selectedRange === option.days"
+                  :title="
+                    option.disabled
+                      ? option.disabledReason
+                      : `Show ${option.label} price history`
+                  "
+                  @click="selectedRange = option.days"
                 >
-                  <div
-                    v-if="collectionBusy"
-                    class="h-3.5 w-3.5 lg:h-4 lg:w-4 animate-spin rounded-full border-2 border-current/25 border-t-current"
-                    aria-hidden="true"
-                  />
                   <svg
-                    v-else
-                    class="h-3.5 w-3.5 lg:h-4 lg:w-4"
+                    v-if="option.disabled"
+                    class="h-3 w-3"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="2.5"
+                    stroke-width="2.2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                     aria-hidden="true"
                   >
-                    <path d="M12 5v14M5 12h14" />
+                    <rect x="5" y="10" width="14" height="10" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
                   </svg>
-                  {{ collectionButtonLabel }}
+                  {{ option.label }}
                 </button>
-
-              </div>
-            </div>
-
-            <!-- Card name first, then the set (a link to the rest of the set)
-                 and the printed number in smaller type. The language is a chip
-                 below, not repeated here. -->
-            <div class="col-start-2 row-start-1 flex min-w-0 flex-col lg:mt-5">
-              <h1
-                class="font-display text-2xl font-bold leading-tight tracking-tight text-ink dark:text-white sm:text-3xl lg:text-5xl lg:leading-none lg:tracking-tight"
-              >
-                {{ card.name }}
-              </h1>
-              <NuxtLink
-                :to="`/collection?set=${encodeURIComponent(card.setName)}`"
-                class="mt-1.5 line-clamp-2 self-start text-label font-medium leading-snug text-ink-muted transition-colors hover:text-pokemon-red dark:text-zinc-400 lg:mt-3 lg:text-base"
-                :aria-label="`See other cards from ${card.setName}`"
-              >
-                {{ card.setName }}
-                <svg
-                  class="-mt-0.5 inline-block h-3.5 w-3.5 align-middle"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </NuxtLink>
-              <p
-                v-if="card.number"
-                class="mt-0.5 text-xs text-ink-soft tabular-price dark:text-zinc-500 lg:mt-1 lg:text-sm"
-              >
-                {{ card.number }}
-              </p>
-            </div>
-
-            <!-- Label and confidence across the top, then the price left and
-                 the copies stepper flush right on one row, so the stepper
-                 reads as a property of the card rather than a second call to
-                 action. A hairline on phones separates it from the card's
-                 identity above. -->
-            <div
-              class="col-span-2 row-start-4 mt-4 border-t border-black/[0.06] pt-4 dark:border-white/[0.08] lg:mt-7 lg:border-t-0 lg:pt-0"
-            >
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p
-                    class="text-xs font-semibold text-ink-muted dark:text-zinc-400"
-                  >
-                    Raw market price
-                  </p>
-                  <span
-                    class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-micro font-semibold"
-                    :class="CONFIDENCE_CLASS[confidence.level]"
-                  >
-                    {{ CONFIDENCE_LABEL[confidence.level] }}
-                  </span>
-                  <!-- The reasons used to live in a title attribute, which a
-                       phone never shows. -->
-                  <button
-                    type="button"
-                    @click="confidenceOpen = !confidenceOpen"
-                    class="relative inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border border-black/[0.15] text-2xs font-bold before:absolute before:-inset-3 before:content-[''] text-ink-muted transition-colors hover:border-pokemon-red hover:text-pokemon-red dark:border-white/[0.20] dark:text-zinc-400"
-                    :aria-expanded="confidenceOpen"
-                    aria-controls="price-confidence-why"
-                    :aria-label="`Why this is ${CONFIDENCE_LABEL[confidence.level].toLowerCase()}`"
-                  >
-                    ?
-                  </button>
-                </div>
-
-                <PriceConfidenceWhy
-                  id="price-confidence-why"
-                  v-model:open="confidenceOpen"
-                  :confidence="confidence"
-                  :note="lowConfidenceNote"
-                />
-              <div class="mt-2 flex items-center justify-between gap-4">
-              <div class="min-w-0">
-                <p
-                  v-if="card.price"
-                  class="text-4xl font-extrabold tracking-tight text-ink dark:text-white tabular-price sm:text-5xl"
-                >
-                  <span
-                    class="mr-1 text-lg font-bold text-ink-muted dark:text-zinc-400 sm:text-2xl"
-                    >RM</span
-                  >{{ formatMyr(card.price.market) }}
-                </p>
-                <!-- No primary price. Show the second opinion rather than a
-                     dead end, and say plainly that it is one — it is a
-                     European market converted to ringgit, not the same number
-                     from a different angle. -->
-                <template v-else-if="secondary">
-                  <p
-                    class="text-4xl font-extrabold tracking-tight text-ink dark:text-white tabular-price sm:text-5xl"
-                  >
-                    <span
-                      class="mr-1 text-lg font-bold text-ink-muted dark:text-zinc-400 sm:text-2xl"
-                      >RM</span
-                    >{{ formatMyr(secondary.market) }}
-                  </p>
-                  <p class="mt-1 text-xs text-ink-soft dark:text-zinc-500">
-                    Second source · {{ secondary.currency }} converted. No
-                    recent sales where we usually price this card.
-                  </p>
-                </template>
-                <p
-                  v-else
-                  class="text-xl font-bold text-ink-muted dark:text-zinc-300"
-                >
-                  Price unavailable
-                </p>
-                <!-- Phone only: the chart's own headline repeats the price, so
-                     on a phone it is hidden and the change sits here, on the
-                     first screen. -->
-                <p
-                  v-if="trend && trend.changePct !== null && trend.points.length >= 2"
-                  class="mt-2 inline-flex items-center gap-1 text-xs font-bold tabular-price lg:hidden"
-                  :class="
-                    trend.changePct >= 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  "
-                >
-                  {{ trend.changePct >= 0 ? "▲" : "▼" }}
-                  {{ Math.abs(trend.changePct).toFixed(1) }}%
-                  <span class="font-semibold text-ink-soft dark:text-zinc-500"
-                    >past {{ selectedRangeLabel }}</span
-                  >
-                </p>
-              </div>
-              <div
-                v-if="inCollection && user"
-                class="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-black/[0.10] bg-canvas-raised px-0.5 dark:border-white/[0.12] dark:bg-night-raised"
-              >
-                <button
-                  type="button"
-                  :disabled="collectionBusy"
-                  @click="handleCollectionDecrement"
-                  class="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-pokemon-red disabled:opacity-50 dark:text-zinc-300"
-                  :aria-label="ownedQuantity <= 1 ? 'Remove from Dex' : 'Remove one copy'"
-                >
-                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14" /></svg>
-                </button>
-                <span class="min-w-[1.5rem] text-center text-sm font-bold tabular-price text-ink dark:text-white">
-                  {{ ownedQuantity }}
-                </span>
-                <button
-                  type="button"
-                  :disabled="collectionBusy"
-                  @click="handleCollectionIncrement"
-                  class="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:text-pokemon-blue disabled:opacity-50 dark:text-zinc-300"
-                  aria-label="Add another copy"
-                >
-                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-              </div>
-              </div>
-
-            </div>
-
-            <!-- Desktop only. On a phone these sit under the chart instead,
-                 so the price and its trend come first. -->
-            <div
-              class="mt-7 hidden grid-cols-3 gap-3 border-t border-black/[0.06] pt-5 dark:border-white/[0.08] lg:grid"
-            >
-              <div
-                class="panel-tile rounded-xl bg-black/[0.025] px-3 py-3 dark:bg-white/[0.04]"
-              >
-                <p
-                  class="text-micro text-ink-soft dark:text-zinc-500"
-                >
-                  Market low
-                </p>
-                <p
-                  class="mt-1 text-sm font-bold text-ink dark:text-white tabular-price"
-                >
-                  {{ rangeLow != null ? `RM ${formatMyr(rangeLow)}` : "—" }}
-                </p>
-              </div>
-              <div
-                class="panel-tile rounded-xl bg-black/[0.025] px-3 py-3 dark:bg-white/[0.04]"
-              >
-                <p
-                  class="text-micro text-ink-soft dark:text-zinc-500"
-                >
-                  Market high
-                </p>
-                <p
-                  class="mt-1 text-sm font-bold text-ink dark:text-white tabular-price"
-                >
-                  {{ rangeHigh != null ? `RM ${formatMyr(rangeHigh)}` : "—" }}
-                </p>
-              </div>
-              <div
-                class="col-span-2 panel-tile rounded-xl bg-black/[0.025] px-3 py-3 dark:bg-white/[0.04] sm:col-span-1"
-              >
-                <p
-                  class="text-micro text-ink-soft dark:text-zinc-500"
-                >
-                  Graded supply
-                </p>
-                <p class="mt-1 text-sm font-bold text-ink dark:text-white">
-                  {{ activeGradedListings.length }}
-                  {{
-                    activeGradedListings.length === 1 ? "listing" : "listings"
-                  }}
-                </p>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <section class="panel surface rounded-2xl mt-2 p-5 sm:p-6 lg:mt-8">
-        <div class="flex flex-wrap items-center justify-end gap-4 lg:items-start lg:justify-between">
-          <div>
-            <span class="eyebrow hidden lg:inline-block">Price history</span>
-            <!-- Phone: the range switch alone, right-aligned (kai's mockup);
-                 the heading stays for screen readers. -->
-            <h2
-              class="sr-only text-lg font-bold tracking-tight text-ink dark:text-white lg:not-sr-only lg:mt-1 lg:text-xl"
-            >
-              Raw card trend
-            </h2>
-            <p
-              v-if="historyCoverageLabel"
-              class="mt-1.5 hidden text-xs text-ink-muted dark:text-zinc-400 lg:block"
-            >
-              {{ historyCoverageLabel }}
-            </p>
+          <div class="mt-3">
+            <PriceTrendChart
+              :trend="trend"
+              :loading="trendLoading"
+              :height="chartHeight"
+              header-class="hidden"
+            />
           </div>
-          <div class="text-right">
-            <div
-              class="inline-flex rounded-full bg-canvas-sunken p-1 dark:bg-white/[0.05]"
-              role="group"
-              aria-label="Price history range"
-            >
-              <button
-                v-for="option in availableRangeOptions"
-                :key="option.days"
-                type="button"
-                :disabled="option.disabled"
-                class="inline-flex min-w-11 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35"
-                :class="
-                  selectedRange === option.days && !option.disabled
-                    ? 'bg-white text-ink shadow-pill dark:bg-zinc-700 dark:text-white'
-                    : 'text-ink-muted hover:text-ink dark:text-zinc-400 dark:hover:text-white'
-                "
-                :aria-pressed="selectedRange === option.days"
-                :title="
-                  option.disabled
-                    ? option.disabledReason
-                    : `Show ${option.label} price history`
-                "
-                @click="selectedRange = option.days"
-              >
-                <svg
-                  v-if="option.disabled"
-                  class="h-3 w-3"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <rect x="5" y="10" width="14" height="10" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                </svg>
-                {{ option.label }}
-              </button>
-            </div>
-          </div>
-        </div>
+        </section>
+      </DexCardHero>
 
-        <div class="mt-4 lg:mt-6">
-          <PriceTrendChart
-            :trend="trend"
-            :loading="trendLoading"
-            :height="190"
-            header-class="hidden lg:flex"
-          />
-        </div>
-
-        <!-- Phone only: the secondary figures from the top panel, moved
-             under the chart. -->
+      <section class="panel surface rounded-2xl mt-6 p-5 sm:p-6">
+        <!-- The chart's range in figures, and how fresh the data is. Below
+             the first screen on a phone, so the card and chart keep it. -->
         <dl
-          class="mt-5 grid grid-cols-3 divide-x divide-black/[0.06] border-t border-black/[0.06] pt-4 text-center dark:divide-white/[0.08] dark:border-white/[0.08] lg:hidden"
+          class="grid grid-cols-3 divide-x divide-black/[0.06] text-center dark:divide-white/[0.08]"
         >
           <div class="px-2">
             <dt class="text-micro text-ink-soft dark:text-zinc-500">
@@ -1145,20 +819,6 @@ const trend = computed<PriceTrend | null>(
 
 const HISTORY_DAY_MS = 86_400_000;
 
-const formatHistoryDate = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-
-const historyCoverageLabel = computed(() => {
-  const history = fullTrend.value;
-  if (!history) return "";
-  return `${history.snapshotCount} recorded ${history.snapshotCount === 1 ? "snapshot" : "snapshots"} · ${formatHistoryDate(history.oldestAvailableDate)}–${formatHistoryDate(history.latestAvailableDate)}`;
-});
-
 // A range with no extra history is left out rather than shown locked with a
 // note (kai 2026-11-29): the buttons that remain are the ones that work.
 const availableRangeOptions = computed(() =>
@@ -1379,7 +1039,6 @@ const confidence = computed(() => {
   });
 });
 
-const confidenceOpen = ref(false);
 // One line under a low or missing price: the main reason, and what to do.
 const lowConfidenceNote = computed(() => {
   const { level, reasons } = confidence.value;
@@ -1389,7 +1048,6 @@ const lowConfidenceNote = computed(() => {
 });
 // A different card is a different verdict; leaving it open would attach one
 // card's reasons to another's price.
-watch(card, () => (confidenceOpen.value = false));
 
 const providerOrder = new Map([
   ["PSA", 0],
@@ -1606,6 +1264,20 @@ onMounted(() => {
   stopPhoneQuery = () => query.removeEventListener("change", sync);
 });
 onBeforeUnmount(() => stopPhoneQuery?.());
+
+// Phone: the chart grows with the screen (110px up to a 680px-tall view,
+// 200px from 860px), so the card, its details and the chart all fit the first
+// screen on any phone (see DexCardHero). Desktop keeps a fixed height.
+const viewportHeight = ref(844);
+const syncViewport = () => (viewportHeight.value = window.innerHeight);
+onMounted(() => {
+  syncViewport();
+  window.addEventListener("resize", syncViewport, { passive: true });
+});
+onBeforeUnmount(() => window.removeEventListener("resize", syncViewport));
+const chartHeight = computed(() =>
+  isPhone.value ? Math.round(Math.min(200, Math.max(110, (viewportHeight.value - 460) * 0.5))) : 220,
+);
 
 const jumpToListings = () => {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

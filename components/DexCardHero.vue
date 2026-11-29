@@ -1,11 +1,17 @@
 <template>
-  <div>
+  <!-- Phone: one screen. Card, name and price, actions and the chart (the
+       default slot) fill the height between the top nav and the bottom nav,
+       and the card takes whatever height is left, so every phone shows the
+       chart without scrolling. Desktop: the card on the left, everything
+       else in a column beside it. -->
+  <div class="dex-hero">
     <!-- Card first, large and centred, with back and options floating in
-         the corners beside it rather than taking a row of their own. -->
-    <div class="relative flex justify-center pt-1">
+         the corners beside it rather than taking a row of their own. Sized
+         by height, never width, so a card's art can't push the chart down. -->
+    <div class="dex-hero__card relative flex justify-center pt-1 lg:pt-0">
       <button
         type="button"
-        class="absolute -left-2 top-0 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.05] active:scale-[0.94] dark:text-white dark:hover:bg-white/[0.08]"
+        class="absolute -left-2 top-0 inline-flex lg:hidden h-11 w-11 items-center justify-center rounded-full text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.05] active:scale-[0.94] dark:text-white dark:hover:bg-white/[0.08]"
         aria-label="Back to TCGo Dex"
         @click="emit('back')"
       >
@@ -13,7 +19,7 @@
       </button>
       <button
         type="button"
-        class="absolute -right-2 top-0 inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.05] active:scale-[0.94] dark:text-white dark:hover:bg-white/[0.08]"
+        class="absolute -right-2 top-0 inline-flex lg:hidden h-11 w-11 items-center justify-center rounded-full text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.05] active:scale-[0.94] dark:text-white dark:hover:bg-white/[0.08]"
         aria-label="Card options"
         aria-haspopup="dialog"
         :aria-expanded="optionsOpen"
@@ -28,45 +34,47 @@
         </svg>
       </button>
 
-      <div class="relative w-[44%] max-w-[11.5rem]">
+      <div class="relative h-full max-w-full aspect-[2.5/3.5]">
         <div
           class="absolute inset-x-5 bottom-0 h-1/2 rounded-full bg-black/20 blur-2xl dark:bg-black/50"
           aria-hidden="true"
         />
         <div
-          class="relative aspect-[2.5/3.5] overflow-hidden rounded-[0.9rem] bg-canvas-sunken shadow-card-hover ring-1 ring-black/[0.08] dark:bg-white/[0.04] dark:ring-white/[0.10]"
+          class="relative h-full w-full overflow-hidden rounded-[0.9rem] bg-canvas-sunken shadow-card-hover ring-1 ring-black/[0.08] dark:bg-white/[0.04] dark:ring-white/[0.10] lg:rounded-[1.1rem]"
         >
-          <CardImage :src="card.imageUrl" :alt="card.name" :width="240" />
+          <CardImage :src="card.imageUrl" :alt="card.name" :width="cardWidth" />
         </div>
       </div>
     </div>
 
+    <div class="dex-hero__body">
+
     <!-- Identity left, price right: the two things someone opens this page
          to read, side by side on the first screen. -->
-    <div class="mt-4 flex items-start justify-between gap-3">
+    <div class="mt-3 flex items-start justify-between gap-3 lg:mt-0 lg:gap-6">
       <div class="min-w-0 flex-1">
         <h1
-          class="text-base font-bold leading-snug tracking-tight text-ink [overflow-wrap:anywhere] dark:text-white"
+          class="text-base font-bold leading-snug tracking-tight text-ink [overflow-wrap:anywhere] dark:text-white lg:text-3xl lg:font-extrabold lg:leading-tight"
         >
           {{ card.name }}
         </h1>
         <NuxtLink
           :to="`/collection?set=${encodeURIComponent(card.setName)}`"
-          class="mt-0.5 line-clamp-1 self-start text-xs font-medium leading-snug text-ink-muted transition-colors hover:text-pokemon-red dark:text-zinc-400"
+          class="mt-0.5 line-clamp-1 self-start text-xs font-medium leading-snug text-ink-muted transition-colors hover:text-pokemon-red dark:text-zinc-400 lg:mt-1.5 lg:text-base"
           :aria-label="`See other cards from ${card.setName}`"
         >
           {{ card.setName }}
           <svg class="-mt-0.5 inline-block h-3.5 w-3.5 align-middle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
         </NuxtLink>
-        <div class="mt-1 flex flex-wrap items-center gap-1">
+        <div class="mt-1 flex min-w-0 items-center gap-1 lg:mt-2.5 lg:flex-wrap lg:gap-1.5">
           <span
             v-if="card.number && !card.name.includes(card.number)"
             class="mr-0.5 text-xs text-ink-soft tabular-price dark:text-zinc-500"
             >{{ card.number }}</span
           >
-          <span v-if="card.rarity" class="chip chip-gold">{{ card.rarity }}</span>
+          <span v-if="card.rarity" class="chip chip-gold min-w-0 truncate">{{ card.rarity }}</span>
           <span class="chip">{{ card.language }}</span>
-          <span v-if="card.price" class="chip">{{ card.price.subtype }}</span>
+          <span v-if="card.price" class="chip max-lg:hidden">{{ card.price.subtype }}</span>
         </div>
       </div>
 
@@ -91,16 +99,16 @@
         </div>
         <p
           v-if="headlinePrice !== null"
-          class="mt-1 whitespace-nowrap text-2xl font-extrabold leading-none tracking-tight text-ink tabular-price dark:text-white"
+          class="mt-1 whitespace-nowrap text-2xl font-extrabold leading-none tracking-tight text-ink tabular-price dark:text-white lg:mt-2 lg:text-5xl"
         >
-          <span class="mr-0.5 text-xs font-bold text-ink-muted dark:text-zinc-400">RM</span>{{ formatMyr(headlinePrice) }}
+          <span class="mr-0.5 text-xs font-bold text-ink-muted dark:text-zinc-400 lg:mr-1 lg:text-xl">RM</span>{{ formatMyr(headlinePrice) }}
         </p>
         <p v-else class="mt-1.5 text-base font-bold text-ink-muted dark:text-zinc-300">
           Price unavailable
         </p>
         <p
           v-if="trend && trend.changePct !== null && trend.points.length >= 2"
-          class="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold tabular-price"
+          class="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold tabular-price lg:mt-2 lg:text-sm"
           :class="
             trend.changePct >= 0
               ? 'text-emerald-600 dark:text-emerald-400'
@@ -135,7 +143,7 @@
          TCGo (jumps to our listings), eBay (sheet), TCGplayer (new tab).
          One line each, 44px tall, so the chart still starts on the first
          screen. Transparent, so the glow behind shows through. -->
-    <div class="mt-4 space-y-2">
+    <div class="mt-3 space-y-2 lg:mt-6 lg:max-w-md">
       <div class="flex gap-2">
       <button
         type="button"
@@ -168,6 +176,22 @@
         </svg>
         <svg v-else class="h-5 w-5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
         <span class="sr-only" aria-live="polite">{{ copied ? "Link copied" : "" }}</span>
+      </button>
+      <!-- Desktop: card options sit in the strip; on a phone they float in
+           the card's corner instead. -->
+      <button
+        type="button"
+        class="btn w-11 shrink-0 px-0 text-ink max-lg:!hidden dark:text-white"
+        aria-label="Card options"
+        aria-haspopup="dialog"
+        :aria-expanded="optionsOpen"
+        @click="optionsOpen = true"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+          <circle cx="15" cy="7" r="2" />
+          <circle cx="9" cy="17" r="2" />
+        </svg>
       </button>
       </div>
       <div v-if="SHOW_LINKS_ROW" class="grid gap-2" :class="ebayAvailable ? 'grid-cols-3' : 'grid-cols-2'">
@@ -210,6 +234,11 @@
         <span class="truncate text-ink dark:text-white">TCGplayer</span>
       </a>
       </div>
+    </div>
+
+    <!-- The page's chart goes here: under the actions on a phone, in the
+         right-hand column on desktop. -->
+    <slot />
     </div>
 
     <BottomSheet v-model:open="optionsOpen" title="Card options">
@@ -285,10 +314,11 @@
 
 <script setup lang="ts">
 /**
- * Phone header of the Dex card page (kai's 2026-11-29 mockup): big centred
- * card, back and options in the corners, name and price side by side, then
- * one strip of actions (Dex, eBay, TCGo listings, Share). The page owns the
- * data and the Dex writes; this only lays them out and emits.
+ * Header of the Dex card page (kai's 2026-11-29 mockup, phone and desktop):
+ * big card, name and price side by side, a strip of actions (Collect, Share),
+ * and the page's chart in the default slot. On a phone the whole lot fits one
+ * screen; on desktop the card sits left of the rest. The page owns the data
+ * and the Dex writes; this only lays them out and emits.
  */
 import type { CatalogMatch, PriceTrend } from "~/composables/useCardCatalog";
 import {
@@ -328,6 +358,9 @@ const emit = defineEmits<{
 }>();
 
 const optionsOpen = ref(false);
+// The image is fetched at the width it is drawn: about 250px on a phone,
+// about 340px on desktop. One size for both keeps it to one download.
+const cardWidth = 340;
 const whyOpen = ref(false);
 // Another card is another verdict.
 watch(
@@ -394,6 +427,36 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 </script>
 
 <style scoped>
+/* Phone: the hero plus the chart slot fill the screen between the 64px top
+   nav (with main's 16px top padding) and the bottom nav (64px bar, its
+   safe-area padding and the Sell button's 22px bump), less a small gap. The
+   card's row flexes to fill what is left, between a floor that keeps it
+   recognisable on a 640px-tall phone and a cap on tall ones. */
+@media (max-width: 1023.98px) {
+  .dex-hero {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 10.5rem - max(16px, env(safe-area-inset-bottom)));
+  }
+  .dex-hero__card {
+    flex: 1 1 0;
+    min-height: 6.5rem;
+    max-height: 22rem;
+  }
+}
+/* Desktop: card left at a fixed height that suits the screen, the rest in a
+   column beside it, the chart included. */
+@media (min-width: 1024px) {
+  .dex-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 3rem;
+    align-items: start;
+  }
+  .dex-hero__card {
+    height: clamp(22rem, calc(100dvh - 15rem), 30rem);
+  }
+}
 .btn {
   @apply inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-black/[0.14] bg-transparent px-3 text-sm font-semibold transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.04] active:scale-[0.97] active:bg-black/[0.06] disabled:opacity-60 dark:border-white/[0.16] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.08];
 }
