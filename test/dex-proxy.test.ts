@@ -71,3 +71,9 @@ test("bot check", () => {
   assert.equal(looksLikeOurPage({ userAgent: "Mozilla/5.0 HeadlessChrome/120", secFetchSite: "same-origin" }), false);
   assert.equal(looksLikeOurPage({ userAgent: "", secFetchSite: "same-origin" }), false);
 });
+
+test("Supabase key headers: Bearer only for legacy JWT keys", async () => {
+  const { supabaseKeyHeaders } = await import("../shared/supabase-key.ts");
+  assert.deepEqual(supabaseKeyHeaders("eyJabc"), { apikey: "eyJabc", Authorization: "Bearer eyJabc" });
+  assert.deepEqual(supabaseKeyHeaders("sb_secret_xyz"), { apikey: "sb_secret_xyz" });
+});

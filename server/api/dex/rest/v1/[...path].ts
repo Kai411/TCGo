@@ -13,6 +13,7 @@
 //   POST /api/dex/rest/v1/rpc/<function>      search_catalog, list_sets, list_rarities
 
 import { checkRpc, checkTableRead, looksLikeOurPage } from "~/shared/dex-proxy";
+import { supabaseKeyHeaders } from "~/shared/supabase-key";
 
 const credentials = () => {
   const config = useRuntimeConfig();
@@ -84,8 +85,7 @@ export default defineEventHandler(async (event) => {
   const upstream = await fetch(`${url}/rest/v1/${path}${query ? `?${query}` : ""}`, {
     method,
     headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
+      ...supabaseKeyHeaders(key),
       ...forwardHeaders(event),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
@@ -100,13 +100,12 @@ export default defineEventHandler(async (event) => {
     const v = upstream.headers.get(h);
     if (v) setResponseHeader(event, h, v);
   }
-  // Catalogue and prices change once a night. A minute in the browser and a
-  // few at Netlify's edge cuts repeat calls; Accept and Prefer change the
-  // response shape, so the edge cache keys on them too.
+  // A minute in the browser only. No Netlify edge cache: it served one
+  // card_prices or cards_catalog answer for a different query, which emptied
+  // signed-in Dex collections. Accept and Prefer change the response shape.
   if (upstream.ok && method !== "POST") {
-    setResponseHeader(event, "cache-control", "public, max-age=60");
-    setResponseHeader(event, "netlify-cdn-cache-control", "public, s-maxage=300, stale-while-revalidate=600");
-    setResponseHeader(event, "netlify-vary", "header=Accept|Prefer");
+    setResponseHeader(event, "cache-control", "private, max-age=60");
+    setResponseHeader(event, "vary", "Accept, Prefer");
   } else {
     setResponseHeader(event, "cache-control", "no-store");
   }
