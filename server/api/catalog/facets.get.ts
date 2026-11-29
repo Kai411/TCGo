@@ -12,6 +12,8 @@
 //
 //   GET /api/catalog/facets?kind=sets|rarities&lang=EN|JP|ALL
 
+import { supabaseKeyHeaders } from "~/shared/supabase-key";
+
 const TTL_MS = 6 * 60 * 60 * 1000;
 
 type Kind = "sets" | "rarities";
@@ -42,7 +44,7 @@ const fetchFacets = async (kind: Kind, lang: Lang): Promise<Facet[]> => {
   const fn = kind === "sets" ? "list_sets" : "list_rarities";
   const rows = await $fetch<any[]>(`${url}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    headers: supabaseKeyHeaders(key),
     body: { lang },
     timeout: 30_000,
   });

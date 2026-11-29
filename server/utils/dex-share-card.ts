@@ -9,6 +9,7 @@
  */
 import { pickUsdPrice } from "~/shared/price-pick";
 import type { DexShareCard } from "~/shared/dex-share";
+import { supabaseKeyHeaders } from "~/shared/supabase-key";
 
 export interface DexShareRow extends DexShareCard {
   productId: number;
@@ -40,7 +41,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const load = async (productId: number): Promise<DexShareRow | null> => {
   const db = supabase();
   if (!db) return null;
-  const headers = { apikey: db.key, Authorization: `Bearer ${db.key}` };
+  const headers = supabaseKeyHeaders(db.key);
 
   const rows = await $fetch<any[]>(`${db.url}/rest/v1/cards_catalog`, {
     headers,
