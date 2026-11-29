@@ -1,7 +1,8 @@
 /**
  * One Dex card, as a shared link needs it: name, set, rarity, art and the
  * MYR price, read on the server straight from Supabase's REST API with the
- * public key (the same rows the page itself reads in the browser).
+ * service key. The anon key has no read access to the card tables once
+ * supabase/lock-anon-reads.sql has run (see shared/dex-proxy.ts).
  *
  * Price rule as on the page: TCGPlayer whenever it has a price, the second
  * source (card_price_sources) only when it has none, never blended.
@@ -21,7 +22,7 @@ const supabase = () => {
   const config = useRuntimeConfig();
   const url = (config.public.supabaseUrl as string) || (config.supabaseUrl as string) || "";
   const key =
-    (config.public.supabaseAnonKey as string) || (config.supabaseServiceKey as string) || "";
+    (config.supabaseServiceKey as string) || (config.public.supabaseAnonKey as string) || "";
   return url && key ? { url, key } : null;
 };
 
