@@ -6,12 +6,12 @@
          Dex card page: an Ambilight-style glow from the card's art). A tiny
          grid of the art's colours, drawn big and blurred behind the card and
          the see-through nav, then faded slowly into the page colour, never to
-         a hard edge. Phones only for now. -z-10 inside this isolated root:
+         a hard edge. Phones and desktop. -z-10 inside this isolated root:
          above the page colour, below everything else. -->
     <Transition name="page-tint">
       <div
         v-if="pageTint"
-        class="page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px] overflow-hidden lg:hidden"
+        class="page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px] overflow-hidden lg:h-[820px]"
         aria-hidden="true"
       >
         <img :src="pageTint.image" alt="" class="page-glow-img" />
@@ -110,5 +110,17 @@ const pageTint = usePageTint();
   object-fit: cover;
   transform: translateX(-50%) scale(1.1);
   filter: blur(44px) saturate(1.15);
+}
+/* Desktop: the card sits on the left of a 72rem column, so the light comes
+   from there, and the wide screen needs more blur to hide the grid. */
+@media (min-width: 1024px) {
+  .page-glow-img {
+    left: max(0px, calc(50% - 36rem));
+    width: min(100%, 72rem);
+    height: 90%;
+    top: -10%;
+    transform: scale(1.25);
+    filter: blur(80px) saturate(1.15);
+  }
 }
 </style>
