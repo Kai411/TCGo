@@ -69,6 +69,7 @@
         <span>© {{ new Date().getFullYear() }} TCGo Marketplace</span>
       </div>
     </footer>
+    <BackToTop v-if="BACK_TO_TOP_PATHS.has(route.path)" />
     <InstallPrompt />
   </div>
 </template>
@@ -77,6 +78,9 @@
 import { LEGAL_LINKS } from "~/shared/legal";
 
 const route = useRoute();
+// The long list pages that get a back-to-top button: Marketplace, Auctions
+// and the Dex list. Chosen here so the pages themselves stay untouched.
+const BACK_TO_TOP_PATHS = new Set(["/", "/auctions", "/collection"]);
 const pageTint = usePageTint();
 </script>
 
