@@ -92,6 +92,30 @@ const load = async (productId: number): Promise<DexShareRow | null> => {
   };
 };
 
+/**
+ * Just the card's art URL, for the preview image route: one small query,
+ * no exchange rates or second-source price, which the picture doesn't need.
+ * Reuses the full row when the tags page already loaded it.
+ */
+const artCache = new Map<number, { at: number; url: string | null }>();
+export const fetchDexCardArt = async (productId: number): Promise<string | null> => {
+  const full = cache.get(productId);
+  if (full && Date.now() - full.at < TTL_MS) return full.row?.imageUrl ?? null;
+  const hit = artCache.get(productId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.url;
+  const db = supabase();
+  if (!db) return null;
+  const rows = await $fetch<any[]>(`${db.url}/rest/v1/cards_catalog`, {
+    headers: { apikey: db.key, Authorization: `Bearer ${db.key}` },
+    query: { select: "image_url", product_id: `eq.${productId}`, limit: 1 },
+    timeout: 4000,
+  });
+  const url: string | null = rows?.[0]?.image_url ?? null;
+  artCache.set(productId, { at: Date.now(), url });
+  if (artCache.size > 500) artCache.delete(artCache.keys().next().value!);
+  return url;
+};
+
 export const fetchDexShareCard = async (productId: number): Promise<DexShareRow | null> => {
   const hit = cache.get(productId);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.row;

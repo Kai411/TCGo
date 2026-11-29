@@ -8,7 +8,6 @@
  * site image, so a preview never comes up blank.
  */
 import { parseDexProductId } from "~/shared/dex-share";
-import { upscaleSource } from "~/shared/card-image";
 
 const FALLBACK = "/og.webp";
 
@@ -20,22 +19,35 @@ const loadLogo = async () => {
   return logo;
 };
 
+/**
+ * The card is drawn about 405px wide, so TCGPlayer's 400px variant is plenty
+ * and a fraction of the 1000px one's download. The stored URL (200px) is the
+ * fallback if the 400px one is missing.
+ */
+const fetchArt = async (stored: string): Promise<Buffer | null> => {
+  const sized = stored.replace(/_200w(?=\.[a-z]+$)/i, "_400w");
+  for (const url of sized === stored ? [stored] : [sized, stored]) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+    } catch {
+      // Try the next size.
+    }
+  }
+  return null;
+};
+
 export default defineEventHandler(async (event) => {
   const productId = parseDexProductId(getRouterParam(event, "file"));
   if (productId == null) return sendRedirect(event, FALLBACK, 302);
 
   try {
-    const card = await fetchDexShareCard(productId);
-    if (!card?.imageUrl) return sendRedirect(event, FALLBACK, 302);
+    // The logo, the art URL and then the art, with the logo read alongside.
+    const [imageUrl, mark] = await Promise.all([fetchDexCardArt(productId), loadLogo()]);
+    if (!imageUrl || !mark) return sendRedirect(event, FALLBACK, 302);
 
-    const res = await fetch(upscaleSource(card.imageUrl), {
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return sendRedirect(event, FALLBACK, 302);
-    const art = Buffer.from(await res.arrayBuffer());
-
-    const mark = await loadLogo();
-    if (!mark) return sendRedirect(event, FALLBACK, 302);
+    const art = await fetchArt(imageUrl);
+    if (!art) return sendRedirect(event, FALLBACK, 302);
 
     const image = await renderDexOgImage(art, mark);
     setHeader(event, "content-type", "image/jpeg");
