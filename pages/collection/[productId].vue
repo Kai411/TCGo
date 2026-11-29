@@ -409,7 +409,7 @@
               aria-label="Price history range"
             >
               <button
-                v-for="option in rangeOptions"
+                v-for="option in availableRangeOptions"
                 :key="option.days"
                 type="button"
                 :disabled="option.disabled"
@@ -444,12 +444,6 @@
                 {{ option.label }}
               </button>
             </div>
-            <p
-              v-if="unavailableRangeLabel"
-              class="mt-2 max-w-xs text-2xs leading-relaxed text-amber-700 dark:text-amber-300"
-            >
-              {{ unavailableRangeLabel }}
-            </p>
           </div>
         </div>
 
@@ -1165,18 +1159,11 @@ const historyCoverageLabel = computed(() => {
   return `${history.snapshotCount} recorded ${history.snapshotCount === 1 ? "snapshot" : "snapshots"} · ${formatHistoryDate(history.oldestAvailableDate)}–${formatHistoryDate(history.latestAvailableDate)}`;
 });
 
-const unavailableRangeLabel = computed(() => {
-  const history = fullTrend.value;
-  if (!history) return "";
-  // Name every unavailable range, not just 1Y — if 6M is short too, saying so
-  // is the same sentence. Snapshot counts and span-in-days were detail nobody
-  // acts on; the window that *does* exist is the useful part.
-  const unavailable = rangeOptions.value
-    .filter((option) => option.disabled)
-    .map((option) => option.label);
-  if (!unavailable.length) return "";
-  return `${unavailable.join(", ")} unavailable — ${formatHistoryDate(history.oldestAvailableDate)} – ${formatHistoryDate(history.latestAvailableDate)} record available`;
-});
+// A range with no extra history is left out rather than shown locked with a
+// note (kai 2026-11-29): the buttons that remain are the ones that work.
+const availableRangeOptions = computed(() =>
+  rangeOptions.value.filter((option) => !option.disabled),
+);
 
 const selectedCoverageLabel = computed(() => {
   const selected = trend.value;
