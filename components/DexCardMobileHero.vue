@@ -109,7 +109,7 @@
         >
           {{ trend.changePct >= 0 ? "▲" : "▼" }}
           {{ Math.abs(trend.changePct).toFixed(1) }}%
-          <span class="font-semibold text-ink-soft dark:text-zinc-500">past {{ rangeLabel }}</span>
+          <span class="font-semibold text-ink-muted dark:text-zinc-400">past {{ rangeLabel }}</span>
         </p>
       </div>
     </div>

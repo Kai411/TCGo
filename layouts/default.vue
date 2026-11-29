@@ -2,20 +2,20 @@
   <div
     class="relative isolate min-h-screen bg-canvas dark:bg-canvas-inverse text-ink dark:text-zinc-100 transition-colors"
   >
-    <!-- A page can tint the top of the screen (the Dex card page takes it
-         from the card's art). It starts behind the see-through nav and fades
-         slowly into the page colour, never to a hard edge. Phones only for
-         now. -z-10 inside this isolated root: above the page colour, below
-         everything else. -->
+    <!-- A page can light the top of the screen with its own colours (the
+         Dex card page: an Ambilight-style glow from the card's art). A tiny
+         grid of the art's colours, drawn big and blurred behind the card and
+         the see-through nav, then faded slowly into the page colour, never to
+         a hard edge. Phones only for now. -z-10 inside this isolated root:
+         above the page colour, below everything else. -->
     <Transition name="page-tint">
       <div
         v-if="pageTint"
-        class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[680px] lg:hidden"
-        :style="{
-          background: `linear-gradient(180deg, hsl(${pageTint.top}) 0%, hsl(${pageTint.bottom}) 42%, hsl(${pageTint.bottom} / 0.75) 58%, hsl(${pageTint.bottom} / 0.4) 74%, hsl(${pageTint.bottom} / 0.14) 88%, hsl(${pageTint.bottom} / 0) 100%)`,
-        }"
+        class="page-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px] overflow-hidden lg:hidden"
         aria-hidden="true"
-      />
+      >
+        <img :src="pageTint.image" alt="" class="page-glow-img" />
+      </div>
     </Transition>
     <AppNavbar />
     <EmailConfirmBar />
@@ -92,5 +92,23 @@ const pageTint = usePageTint();
 .page-tint-enter-from,
 .page-tint-leave-to {
   opacity: 0;
+}
+/* Slow fade to the page colour: solid for the top 40%, gone by the bottom. */
+.page-glow {
+  -webkit-mask-image: linear-gradient(#000 0%, #000 40%, rgb(0 0 0 / 0.6) 60%, rgb(0 0 0 / 0.22) 80%, transparent 100%);
+  mask-image: linear-gradient(#000 0%, #000 40%, rgb(0 0 0 / 0.6) 60%, rgb(0 0 0 / 0.22) 80%, transparent 100%);
+}
+/* Centred on where the card sits, larger than the screen so the blur has no
+   edges to show, and blurred hard so the 8x11 grid melts into light. */
+.page-glow-img {
+  position: absolute;
+  left: 50%;
+  top: -14%;
+  width: 160%;
+  max-width: none;
+  height: 82%;
+  object-fit: cover;
+  transform: translateX(-50%) scale(1.1);
+  filter: blur(44px) saturate(1.15);
 }
 </style>
