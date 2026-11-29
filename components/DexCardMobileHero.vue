@@ -130,13 +130,16 @@
       :note="lowConfidenceNote"
     />
 
-    <!-- Four separate buttons in two rows (kai's reference): the wide one
-         in each row carries a word, the narrow one is a mark. One line each,
-         44px tall, so the chart still starts on the first screen. -->
-    <div class="mt-4 grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
+    <!-- Separate outlined buttons (kai's reference): Collect and a square
+         Share on top, then the three places to see this card for sale:
+         TCGo (jumps to our listings), eBay (sheet), TCGplayer (new tab).
+         One line each, 44px tall, so the chart still starts on the first
+         screen. Transparent, so the glow behind shows through. -->
+    <div class="mt-4 space-y-2">
+      <div class="flex gap-2">
       <button
         type="button"
-        class="btn"
+        class="btn flex-1"
         :class="inCollection ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink dark:text-white'"
         :disabled="!inCollection && collectionDisabled"
         :aria-haspopup="inCollection ? 'dialog' : undefined"
@@ -156,7 +159,7 @@
         </span>
       </button>
 
-      <button type="button" class="btn text-ink dark:text-white" aria-label="Share" @click="share">
+      <button type="button" class="btn w-11 shrink-0 px-0 text-ink dark:text-white" aria-label="Share" @click="share">
         <svg v-if="!copied" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="18" cy="5" r="2.5" />
           <circle cx="6" cy="12" r="2.5" />
@@ -166,26 +169,11 @@
         <svg v-else class="h-5 w-5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
         <span class="sr-only" aria-live="polite">{{ copied ? "Link copied" : "" }}</span>
       </button>
-
-      <button
-        v-if="ebayAvailable"
-        type="button"
-        class="btn text-ink dark:text-white"
-        aria-haspopup="dialog"
-        :disabled="ebayLoading"
-        @click="emit('open-ebay')"
-      >
-        <span class="truncate">Listings on</span>
-        <!-- eBay's four-colour wordmark, set in type rather than an image. -->
-        <span class="-ml-0.5 text-[1.05rem] font-bold leading-none tracking-[-0.04em]"
-          ><span class="text-[#e53238]">e</span><span class="text-[#0064d2]">b</span><span class="text-[#f5af02]">a</span><span class="text-[#86b817]">y</span></span
-        >
-      </button>
-
+      </div>
+      <div class="grid gap-2" :class="ebayAvailable ? 'grid-cols-3' : 'grid-cols-2'">
       <button
         type="button"
         class="btn relative"
-        :class="!ebayAvailable && 'col-span-2'"
         :aria-label="listingCount ? `${listingCount} TCGo listings` : 'TCGo listings'"
         @click="emit('jump-listings')"
       >
@@ -198,6 +186,32 @@
           >{{ listingCount > 99 ? "99+" : listingCount }}</span
         >
       </button>
+
+      <button
+        v-if="ebayAvailable"
+        type="button"
+        class="btn"
+        aria-label="Listings on eBay"
+        aria-haspopup="dialog"
+        :disabled="ebayLoading"
+        @click="emit('open-ebay')"
+      >
+        <!-- eBay's four-colour wordmark, set in type rather than an image. -->
+        <span class="text-[1.15rem] font-bold leading-none tracking-[-0.04em]" aria-hidden="true"
+          ><span class="text-[#e53238]">e</span><span class="text-[#0064d2]">b</span><span class="text-[#f5af02]">a</span><span class="text-[#86b817]">y</span></span
+        >
+      </button>
+
+      <a
+        :href="`https://www.tcgplayer.com/product/${card.productId}`"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn"
+        aria-label="View on TCGplayer (opens in a new tab)"
+      >
+        <span class="text-[0.8rem] font-extrabold uppercase leading-none tracking-tight text-ink dark:text-white" aria-hidden="true">TCG<span class="text-[#1d4ed8] dark:text-sky-400">player</span></span>
+      </a>
+      </div>
     </div>
 
     <BottomSheet v-model:open="optionsOpen" title="Card options">
@@ -380,7 +394,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
 
 <style scoped>
 .btn {
-  @apply inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-black/[0.12] bg-white/70 px-3 text-sm font-semibold transition-[background-color,transform] duration-150 ease-out hover:bg-white active:scale-[0.97] disabled:opacity-60 dark:border-white/[0.14] dark:bg-white/[0.04] dark:hover:bg-white/[0.08];
+  @apply inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-black/[0.14] bg-transparent px-3 text-sm font-semibold transition-[background-color,transform] duration-150 ease-out hover:bg-black/[0.04] active:scale-[0.97] active:bg-black/[0.06] disabled:opacity-60 dark:border-white/[0.16] dark:hover:bg-white/[0.06] dark:active:bg-white/[0.08];
 }
 .sheet-row {
   @apply flex min-h-14 w-full items-center gap-3 text-left text-sm font-semibold text-ink transition-opacity active:opacity-60 disabled:opacity-50 dark:text-white;
