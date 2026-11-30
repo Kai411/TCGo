@@ -2,26 +2,20 @@
 //
 // Two callsites (cards and auctions) share rarity/variant/language/condition/
 // set/price filters. Auctions also gets status and time-left buckets. Sort
-// has a card-only "newest/price asc/price desc" and an auction-only
-// "ending soon".
+// options per page, labels and game counts live in shared/listing-filters.ts.
 //
 // State is local to the composable instance — each callsite creates its
 // own with `useListingFilters({...})` so the shop and auctions pages don't
 // share selections.
 
 import { compareEndingSoon } from "~/shared/auctions";
+import { gameOf, priceBounds, type SortKey } from "~/shared/listing-filters";
+
+export type { SortKey };
 
 export type ProductTypeFilter = "Ungraded" | "Graded" | "Sealed";
 export type StatusFilter = "live" | "ended";
 export type TimeLeftBucket = "ending-soon" | "today" | "longer";
-export type SortKey =
-  | "newest"
-  | "price-asc"
-  | "price-desc"
-  | "ending-soon"
-  | "most-bids"
-  | "most-viewed";
-
 export interface FilterableItem {
   tcgType?: string;
   rarity?: string;
@@ -39,9 +33,13 @@ export interface FilterableItem {
   viewCount?: number;
 }
 
-const inBucket = (endsAt: number | undefined, bucket: TimeLeftBucket) => {
+const inBucket = (
+  endsAt: number | undefined,
+  bucket: TimeLeftBucket,
+  now: number,
+) => {
   if (!endsAt) return false;
-  const diff = endsAt - Date.now();
+  const diff = endsAt - now;
   if (diff <= 0) return false;
   if (bucket === "ending-soon") return diff < 3_600_000;
   if (bucket === "today") return diff >= 3_600_000 && diff < 86_400_000;
@@ -99,9 +97,10 @@ export const useListingFilters = (options?: {
   const priceOf = (item: FilterableItem) =>
     item.price ?? item.currentPrice ?? item.startingPrice ?? 0;
 
-  const matches = (item: FilterableItem): boolean => {
-    if (tcg.value !== "All" && (item.tcgType || "Pokemon") !== tcg.value)
-      return false;
+  // `now` lets a page that ticks a clock re-run the live/ended and time-left
+  // checks as auctions end; Date.now() alone isn't reactive.
+  const matches = (item: FilterableItem, now: number = Date.now()): boolean => {
+    if (tcg.value !== "All" && gameOf(item) !== tcg.value) return false;
     if (rarities.value.length && !rarities.value.includes(item.rarity ?? ""))
       return false;
     if (variants.value.length && !variants.value.includes(item.variant ?? ""))
@@ -126,32 +125,31 @@ export const useListingFilters = (options?: {
     const q = setQuery.value.trim().toLowerCase();
     if (q && !(item.cardSet ?? "").toLowerCase().includes(q)) return false;
     const p = priceOf(item);
-    if (priceMin.value != null && p < priceMin.value) return false;
-    if (priceMax.value != null && p > priceMax.value) return false;
+    const { lo, hi } = priceBounds(priceMin.value, priceMax.value);
+    if (lo != null && p < lo) return false;
+    if (hi != null && p > hi) return false;
     // Auction-only fields.
     if (statuses.value.length) {
-      const live = (item.endsAt ?? 0) > Date.now();
+      const live = (item.endsAt ?? 0) > now;
       const tag: StatusFilter = live ? "live" : "ended";
       if (!statuses.value.includes(tag)) return false;
     }
     if (timeBuckets.value.length) {
-      const hit = timeBuckets.value.some((b) => inBucket(item.endsAt, b));
+      const hit = timeBuckets.value.some((b) => inBucket(item.endsAt, b, now));
       if (!hit) return false;
     }
     return true;
   };
 
-  const sortItems = <T extends FilterableItem>(items: T[]): T[] => {
+  const sortItems = <T extends FilterableItem>(items: T[], now: number): T[] => {
     const copy = [...items];
     switch (sort.value) {
       case "price-asc":
         return copy.sort((a, b) => priceOf(a) - priceOf(b));
       case "price-desc":
         return copy.sort((a, b) => priceOf(b) - priceOf(a));
-      case "ending-soon": {
-        const now = Date.now();
+      case "ending-soon":
         return copy.sort((a, b) => compareEndingSoon(a, b, now));
-      }
       case "most-bids":
         return copy.sort((a, b) => (b.bidCount ?? 0) - (a.bidCount ?? 0));
       case "most-viewed":
@@ -166,8 +164,10 @@ export const useListingFilters = (options?: {
     }
   };
 
-  const apply = <T extends FilterableItem>(items: T[]): T[] =>
-    sortItems(items.filter(matches));
+  const apply = <T extends FilterableItem>(
+    items: T[],
+    now: number = Date.now(),
+  ): T[] => sortItems(items.filter((item) => matches(item, now)), now);
 
   return {
     rarities,
