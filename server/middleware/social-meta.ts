@@ -108,6 +108,17 @@ ${card.imageUrl ? `<meta property="og:image:width" content="1200">
 </body>
 </html>`;
 
+  // Start building the picture now, through our own CDN, while the chat app
+  // reads these tags: by the time it asks for the image, it is usually
+  // rendered and cached at the edge instead of starting from cold.
+  if (card.imageUrl) {
+    const warm = fetch(image, {
+      headers: { "user-agent": "TCGo-preview-warmup" },
+      signal: AbortSignal.timeout(9000),
+    }).catch(() => {});
+    event.waitUntil?.(warm);
+  }
+
   setHeader(event, "content-type", "text/html; charset=utf-8");
   setHeader(event, "cache-control", "public, max-age=60, s-maxage=300");
   return html;
