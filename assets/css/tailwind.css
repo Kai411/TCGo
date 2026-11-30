@@ -269,7 +269,7 @@
 
   /* Loading placeholder block — pair with a fixed size or aspect ratio */
   .skeleton {
-    @apply animate-pulse rounded-md bg-black/[0.06] dark:bg-white/[0.06];
+    @apply animate-pulse motion-reduce:animate-none rounded-md bg-black/[0.06] dark:bg-white/[0.06];
   }
 
   /* Hairline divider — for premium feel */
