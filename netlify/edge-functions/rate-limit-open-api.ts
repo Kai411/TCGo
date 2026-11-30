@@ -2,7 +2,7 @@
 // that are worth abusing: email codes (sends mail, code guessing), staff
 // sign-in, the eBay listings lookup (spends our eBay quota) and the Collectr
 // link reader (makes our server fetch a page). Same mechanism as
-// rate-limit-dex.ts. Their own per-email and per-account limits still apply.
+// dex-proxy.ts. Their own per-email and per-account limits still apply.
 export default async () => undefined;
 
 export const config = {
