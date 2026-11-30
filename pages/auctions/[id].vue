@@ -223,6 +223,9 @@
             </p>
           </div>
 
+          <!-- Dex market price, for cards picked from the Dex catalogue. -->
+          <DexPriceLink v-if="auction.productId" :product-id="auction.productId" class="mt-5" />
+
           <!-- Bidding -->
           <div class="mt-6 space-y-3">
             <!-- Signed out: the phone bar carries "Sign in to bid" -->

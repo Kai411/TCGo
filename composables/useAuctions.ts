@@ -40,6 +40,9 @@ export interface Auction {
   isPrivate: boolean;
   language?: string;
   tcgType?: string;
+  // TCGPlayer ID, joins to Supabase cards_catalog. Set when the card was
+  // picked from the TCGo Dex; the auction page links to its Dex price.
+  productId?: number;
   rarity?: string;
   variant?: string;
   edition?: string;

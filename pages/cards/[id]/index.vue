@@ -169,6 +169,9 @@
             RM&nbsp;{{ formatRM(card.price) }}
           </p>
 
+          <!-- Dex market price, for cards picked from the Dex catalogue. -->
+          <DexPriceLink v-if="card.productId" :product-id="card.productId" class="mt-4" />
+
           <!-- Actions -->
           <div class="mt-6">
             <div v-if="!available" class="surface rounded-xl px-4 py-3 text-sm text-center text-ink-muted dark:text-zinc-400">
