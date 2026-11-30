@@ -76,21 +76,24 @@ export default defineNuxtConfig({
       background_color: "#fafafa",
       display: "standalone",
       orientation: "portrait",
+      // Real pixel sizes, built by scripts/generate-icons.py. Chrome drops an
+      // icon whose file doesn't match its declared size, and a maskable icon
+      // needs padding or Android crops the logo to a circle.
       icons: [
         {
-          src: "/tcgo_sprites.png",
+          src: "/pwa-192x192.png",
           sizes: "192x192",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/tcgo_sprites.png",
+          src: "/pwa-512x512.png",
           sizes: "512x512",
           type: "image/png",
           purpose: "any",
         },
         {
-          src: "/tcgo_sprites.png",
+          src: "/maskable-512x512.png",
           sizes: "512x512",
           type: "image/png",
           purpose: "maskable",
