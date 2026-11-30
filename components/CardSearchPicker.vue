@@ -51,7 +51,7 @@
 
     <!-- Search results -->
     <div v-if="loading" class="flex justify-center py-6">
-      <div class="animate-spin rounded-full h-5 w-5 border-2 border-ink/10 border-t-pokemon-red" />
+      <DexLoader size="sm" label="Searching cards" />
     </div>
     <p
       v-else-if="searched && !results.length"

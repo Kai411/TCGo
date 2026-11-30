@@ -48,7 +48,7 @@
 
     <!-- Loading -->
     <div v-if="!ready" class="flex flex-col items-center justify-center py-24 text-gray-500">
-      <div class="animate-spin rounded-full h-6 w-6 border-2 border-gray-200 border-t-pokemon-red mb-3"/>
+      <TcgoLoader class="mb-3" label="Generating QR codes" />
       <p class="text-sm">Generating QR codes…</p>
     </div>
 
@@ -116,7 +116,7 @@
       </p>
 
       <div v-if="!thermalReady" class="flex justify-center py-16">
-        <div class="animate-spin rounded-full h-6 w-6 border-2 border-gray-200 border-t-pokemon-red"/>
+        <TcgoLoader />
       </div>
       <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div v-for="img in thermalImages" :key="img.id" class="border border-gray-200 rounded-lg p-2">

@@ -218,9 +218,7 @@
         </div>
 
         <div v-if="listingsLoading" class="flex justify-center py-12">
-          <div
-            class="animate-spin rounded-full h-5 w-5 border-2 border-ink/10 border-t-pokemon-red"
-          />
+          <DexLoader size="sm" label="Loading listings" />
         </div>
 
         <div
@@ -382,9 +380,7 @@
         </div>
 
         <div v-if="listingsLoading" class="flex justify-center py-12">
-          <div
-            class="animate-spin rounded-full h-5 w-5 border-2 border-ink/10 border-t-pokemon-red"
-          />
+          <DexLoader size="sm" label="Loading listings" />
         </div>
 
         <div
