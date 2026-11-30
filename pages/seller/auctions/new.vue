@@ -1002,6 +1002,8 @@ const publishDrafts = async () => {
         variant: item.variant || "",
         edition: item.edition || "",
         artist: item.artist || "",
+        // Firestore rejects undefined — only attach productId when present.
+        ...(item.productId ? { productId: item.productId } : {}),
         quantity: 1,
         status: "active",
       });
