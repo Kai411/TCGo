@@ -7,9 +7,22 @@ export default defineEventHandler(async (event) => {
   }
 
   // Only allow collectr domains
+  // The exact domain or a subdomain of it, over https. A substring check let
+  // getcollectr.com.attacker.example (or an internal host with "collectr.com"
+  // in its name) through, so our server would fetch any page it was handed.
   const allowed = ["getcollectr.com", "collectr.com"];
-  const urlObj = new URL(url);
-  if (!allowed.some((d) => urlObj.hostname.includes(d))) {
+  let urlObj: URL;
+  try {
+    urlObj = new URL(url);
+  } catch {
+    throw createError({ statusCode: 400, message: "Only Collectr links are supported" });
+  }
+  const host = urlObj.hostname.toLowerCase();
+  if (
+    urlObj.protocol !== "https:" ||
+    urlObj.port !== "" ||
+    !allowed.some((d) => host === d || host.endsWith(`.${d}`))
+  ) {
     throw createError({
       statusCode: 400,
       message: "Only Collectr links are supported",

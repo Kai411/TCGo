@@ -22,6 +22,8 @@ A Pokémon TCG marketplace for Malaysia: fixed-price listings (Shop), auctions, 
 | Hosting | Netlify (builds PR previews) |
 | Node | 22 (`.nvmrc`) |
 
+Anti-scraping (decided by kai 2026-11-29): the browser never talks to Supabase. The Dex's Supabase client points at our own `/api/dex` proxy (`server/api/dex/rest/v1/[...path].ts`), which forwards only bounded Dex-shaped requests (rules and caps in `shared/dex-proxy.ts`) using the service key. After the proxy is deployed, `supabase/lock-anon-reads.sql` removes the anon key's read access (it also sits at the end of `schema.sql`; run it again after adding any new search function). Netlify's code-based per-IP rate limits (Free plan: 2 rules) live in `netlify/edge-functions/`: one for `/api/dex/*`, one for the open auth, staff login, eBay and Collectr routes. A new Dex query must fit the proxy's caps (60 rows a page, 2,000 rows deep, 100 ids or 50 histories per request) or it gets a 400. This slows copying down but doesn't stop it: someone with many IPs, or a real browser left clicking, can still collect the data over time.
+
 Server environment variables come from `runtimeConfig` in `nuxt.config.ts` (camelCase key becomes `NUXT_` + SNAKE_CASE). Ask kai for values; never commit them or paste them in issues, PRs or chat. `NUXT_PUBLIC_SITE_URL` must be set on any new host because Billplz callbacks and Stripe return URLs are built from it.
 
 ## Branches and PRs
@@ -63,7 +65,7 @@ Server environment variables come from `runtimeConfig` in `nuxt.config.ts` (came
 
 ## Feature state
 
-- **TCGo Dex** (formerly "Collection"): the name in all copy is "TCGo Dex"; URLs stay `/collection`. Prices are TCGPlayer USD market prices (via TCGCSV), imported nightly into Supabase with a 365-day history and converted to MYR in the browser (`/api/fx/usd-myr`). Cardmarket EUR is a manual fallback. Default sort is newest release. The Dex tab on profiles is hidden by one setting in `shared/dex.ts`.
+- **TCGo Dex** (formerly "Collection"): the name in all copy is "TCGo Dex"; URLs stay `/collection`. Prices are TCGPlayer USD market prices (via TCGCSV), imported nightly into Supabase with a 365-day history (stored change-only: a point only on days the price moved, filled in by `shared/price-history.ts`) and converted to MYR in the browser (`/api/fx/usd-myr`). Cardmarket EUR is a manual fallback. Default sort is newest release. The Dex tab on profiles is hidden by one setting in `shared/dex.ts`.
 - **Card price page** (`pages/collection/[productId].vue`): on phones the price must show without scrolling.
 - **Card scanning** (`/api/identify-card`): sign-in required, 20 scans a month plus a one-time 5 bonus, counted on the server; Pro is unlimited; seller photo import counts toward the same limit.
 - **Auctions**: winning creates an order the winner pays through Billplz. Every bid goes through `/api/auctions/bid`, which runs auto bids (secret maximums in `auction_private`) and anti-snipe on the server in one transaction. Once an auction has a bid, the seller can't edit or delete it.

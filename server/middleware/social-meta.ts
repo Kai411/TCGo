@@ -1,3 +1,5 @@
+import { dexShareMeta } from "~/shared/dex-share";
+
 // Intercept social-crawler requests for product pages and return a minimal
 // HTML page with correct Open Graph / Twitter Card meta tags.
 //
@@ -64,6 +66,64 @@ function fsVal(v: any): any {
   return null;
 }
 
+// A shared Dex card page (/collection/<productId>): the card's own name,
+// price and a picture of the card (server/routes/og/dex) instead of the
+// generic site preview. Card data lives in Supabase, not Firestore.
+async function dexCardPage(event: any, path: string, productId: number) {
+  const card = await fetchDexShareCard(productId);
+  if (!card) return;
+
+  const { title, description } = dexShareMeta(card);
+  const origin = getRequestURL(event).origin;
+  const pageUrl = `${origin}${path}`;
+  const image = card.imageUrl ? `${origin}/og/dex/${productId}.jpg` : `${origin}/og.webp`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} | TCGo Dex</title>
+<meta name="description" content="${esc(description)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${esc(pageUrl)}">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:image" content="${esc(image)}">
+${card.imageUrl ? `<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="${esc(title)}">` : ""}
+<meta property="og:site_name" content="TCGo Marketplace">
+<meta property="og:locale" content="en_MY">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(image)}">
+<link rel="canonical" href="${esc(pageUrl)}">
+<script>location.replace(${JSON.stringify(pageUrl)});</script>
+</head>
+<body>
+<a href="${esc(pageUrl)}">${esc(title)}</a>
+</body>
+</html>`;
+
+  // Start building the picture now, through our own CDN, while the chat app
+  // reads these tags: by the time it asks for the image, it is usually
+  // rendered and cached at the edge instead of starting from cold.
+  if (card.imageUrl) {
+    const warm = fetch(image, {
+      headers: { "user-agent": "TCGo-preview-warmup" },
+      signal: AbortSignal.timeout(9000),
+    }).catch(() => {});
+    event.waitUntil?.(warm);
+  }
+
+  setHeader(event, "content-type", "text/html; charset=utf-8");
+  setHeader(event, "cache-control", "public, max-age=60, s-maxage=300");
+  return html;
+}
+
 // Insert a Cloudinary width transformation into an /image/upload/ URL.
 function cdnUrl(url: string, width: number): string {
   if (!url || !url.includes("/image/upload/")) return url;
@@ -78,6 +138,15 @@ export default defineEventHandler(async (event) => {
   if (!isBot(ua)) return;
 
   const path = event.path.split("?")[0];
+
+  const dexMatch = path.match(/^\/collection\/(\d{1,9})\/?$/);
+  if (dexMatch) {
+    try {
+      return await dexCardPage(event, path, Number(dexMatch[1]));
+    } catch {
+      return; // Fall through to the SPA and its generic tags.
+    }
+  }
 
   const cardMatch = path.match(/^\/cards\/([^/]+)$/);
   const auctionMatch = path.match(/^\/auctions\/([^/]+)$/);

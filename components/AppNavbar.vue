@@ -3,7 +3,16 @@
   <nav
     ref="navEl"
     class="sticky top-0 z-40 glass shadow-[0_4px_16px_-4px_rgba(0,0,0,0.12)] dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.6)]"
+    :class="
+      pageTint
+        ? 'transition-[background-color,box-shadow] duration-300 !border-transparent !bg-white/50 !shadow-none backdrop-blur-xl backdrop-saturate-150 dark:!bg-canvas-inverse/45'
+        : ''
+    "
   >
+    <!-- On a tinted page (the Dex card page) the bar turns
+         see-through so the card's colour runs up behind it; half its own
+         colour plus a blur keeps the icons readable over the tint and over
+         whatever scrolls beneath. -->
     <div
       class="container mx-auto px-4 h-16 lg:h-[72px] lg:pt-3 flex items-center justify-between gap-1.5 lg:gap-4"
     >
@@ -403,6 +412,8 @@
 <script setup lang="ts">
 import { h, computed } from "vue";
 import { sellerOnboardingState } from "~/shared/onboarding";
+
+const pageTint = usePageTint();
 
 const {user, authLoading} = useAuth();
 const { goToLogin } = useSignInGate();

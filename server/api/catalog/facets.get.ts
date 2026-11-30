@@ -12,6 +12,9 @@
 //
 //   GET /api/catalog/facets?kind=sets|rarities&lang=EN|JP|ALL
 
+import type { H3Event } from "h3";
+import { supabaseKeyHeaders } from "~/shared/supabase-key";
+
 const TTL_MS = 6 * 60 * 60 * 1000;
 
 type Kind = "sets" | "rarities";
@@ -20,6 +23,20 @@ interface Facet {
   name: string;
   count: number;
 }
+
+// Each Netlify function instance starts with an empty cache, so on its own the
+// in-memory cache above only helps warm instances, and a visitor who lands on a
+// cold one waits for four whole-catalogue aggregates before their first Dex
+// search runs. Netlify's durable CDN cache holds the answer across instances
+// and deploys, so nearly every visitor gets it from the edge.
+const cacheHeaders = (event: H3Event) => {
+  setHeader(event, "Cache-Control", "public, max-age=3600");
+  setHeader(
+    event,
+    "Netlify-CDN-Cache-Control",
+    "public, durable, s-maxage=21600, stale-while-revalidate=86400",
+  );
+};
 
 const cache = new Map<string, { at: number; data: Facet[] }>();
 const inflight = new Map<string, Promise<Facet[]>>();
@@ -42,7 +59,7 @@ const fetchFacets = async (kind: Kind, lang: Lang): Promise<Facet[]> => {
   const fn = kind === "sets" ? "list_sets" : "list_rarities";
   const rows = await $fetch<any[]>(`${url}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
+    headers: supabaseKeyHeaders(key),
     body: { lang },
     timeout: 30_000,
   });
@@ -60,7 +77,7 @@ export default defineEventHandler(async (event) => {
 
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL_MS) {
-    setHeader(event, "Cache-Control", "public, max-age=3600");
+    cacheHeaders(event);
     return hit.data;
   }
 
@@ -75,8 +92,10 @@ export default defineEventHandler(async (event) => {
     const data = await pending;
     // Never cache an empty list: that is a failure shape, and caching it would
     // switch set and rarity parsing off for six hours.
-    if (data.length) cache.set(cacheKey, { at: Date.now(), data });
-    setHeader(event, "Cache-Control", "public, max-age=3600");
+    if (data.length) {
+      cache.set(cacheKey, { at: Date.now(), data });
+      cacheHeaders(event);
+    }
     return data;
   } catch (e: any) {
     // Stale beats empty: an old set list still parses "151" correctly.

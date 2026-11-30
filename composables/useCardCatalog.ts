@@ -1,5 +1,8 @@
 import { numberCandidates } from "~/shared/card-number";
+import { nameSearchPattern, suggestNameCorrection } from "~/shared/search-name";
+import { expandHistory } from "~/shared/price-history";
 import { parsePrintedNumber, printedNumberForms, rankScanMatches } from "~/shared/scan-match";
+import { pickUsdPrice } from "~/shared/price-pick";
 
 // Query parsing lives in shared/ so it can be tested without a Nuxt runtime.
 // Re-exported here because both search surfaces reach it through this module.
@@ -81,17 +84,6 @@ export interface SecondaryPrice {
   fetchedAt: string | null;
 }
 
-// TCGPlayer publishes per-subtype prices. We prefer Holofoil → Normal →
-// Reverse Holofoil; for a sealed product the only key is usually "Normal".
-const SUBTYPE_PREFERENCE = [
-  "Holofoil",
-  "Normal",
-  "Reverse Holofoil",
-  "1st Edition Holofoil",
-  "1st Edition Normal",
-  "Unlimited Holofoil",
-];
-
 export interface CatalogPrice {
   // Current market price, MYR.
   market: number;
@@ -105,9 +97,9 @@ export interface CatalogPrice {
 }
 
 /**
- * One day of the 365-day series kept in card_prices.history, which a daily
- * cron prepends via the snapshot_prices_range() RPC. `market` is USD as
- * stored; callers get MYR from getPriceHistory().
+ * One day of the 365-day series. card_prices.history stores only the days the
+ * price changed (snapshot_prices_range()); historyPoints() fills in the days
+ * between. `market` is USD as stored; callers get MYR from getPriceHistory().
  */
 export interface PricePoint {
   date: string; // YYYY-MM-DD
@@ -155,27 +147,9 @@ const DAY_MS = 86_400_000;
 
 const dayTime = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
-const historyPoints = (raw: unknown): PricePoint[] => {
-  if (!Array.isArray(raw)) return [];
-  const byDate = new Map<string, number>();
-  for (const point of raw) {
-    if (!point || typeof point !== "object") continue;
-    const date = String((point as any).date ?? "");
-    const rawMarket = (point as any).market;
-    const market = rawMarket == null ? Number.NaN : toMyr(Number(rawMarket));
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !Number.isFinite(dayTime(date)) ||
-      !Number.isFinite(market)
-    ) {
-      continue;
-    }
-    byDate.set(date, market);
-  }
-  return [...byDate.entries()]
-    .map(([date, market]) => ({ date, market }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-};
+// One MYR point a day from the change-only history (see shared/price-history.ts).
+const historyPoints = (raw: unknown): PricePoint[] =>
+  expandHistory(raw).map((point) => ({ date: point.date, market: toMyr(point.market) }));
 
 /** Build chart statistics using a real calendar window, not a point count. */
 export const buildPriceTrend = (
@@ -228,33 +202,14 @@ export const buildPriceTrend = (
 // Pull the best market price out of the card_prices.prices JSONB and
 // convert to MYR. Returns null if nothing usable was published.
 const pickPrice = (prices: Record<string, any> | null | undefined): CatalogPrice | null => {
-  if (!prices || typeof prices !== "object") return null;
-  for (const subtype of SUBTYPE_PREFERENCE) {
-    const block = prices[subtype];
-    if (!block) continue;
-    const market = block.market ?? block.mid ?? null;
-    if (market == null) continue;
-    return {
-      market: toMyr(market),
-      subtype,
-      low: toMyr(block.low ?? market),
-      high: toMyr(block.high ?? market),
-    };
-  }
-  // Fallback: any subtype with a usable market value.
-  for (const [subtype, block] of Object.entries(prices)) {
-    const b = block as any;
-    if (!b) continue;
-    const market = b.market ?? b.mid ?? null;
-    if (market == null) continue;
-    return {
-      market: toMyr(market),
-      subtype,
-      low: toMyr(b.low ?? market),
-      high: toMyr(b.high ?? market),
-    };
-  }
-  return null;
+  const usd = pickUsdPrice(prices);
+  if (!usd) return null;
+  return {
+    market: toMyr(usd.market),
+    subtype: usd.subtype,
+    low: toMyr(usd.low),
+    high: toMyr(usd.high),
+  };
 };
 
 // TCGPlayer's CDN serves the same product image at multiple widths by
@@ -287,6 +242,30 @@ const rowToMatch = (row: any): CatalogMatch => ({
 const SELECT_COLUMNS =
   "product_id, name, group_name, number, rarity, image_url, language, card_prices(prices)";
 
+/** What searchCatalog can be narrowed by, beside the name. */
+export type SearchOptions = {
+  limit?: number;
+  page?: number;
+  language?: "EN" | "JP" | "ALL";
+  /** A card number like "012", "gg44" or "065/202". Bypasses the RPC. */
+  numberMatch?: string | null;
+  setMatch?: string | null;
+  /**
+   * Treat setMatch and numberMatch as alternatives rather than filters to
+   * combine. See ParsedSearch.setOrNumber — "pikachu 151" means a Pikachu
+   * in the 151 set OR one numbered 151, and combining them finds neither.
+   */
+  setOrNumber?: boolean;
+  rarityMatch?: string | null;
+  /**
+   * Every rarity an ambiguous code could mean, ORed together. "sr" is
+   * Secret, Shiny and Super Rare across the two languages; one of them is
+   * the wrong answer for most searchers.
+   */
+  rarityMatches?: string[] | null;
+  sort?: CatalogSort;
+};
+
 export const useCardCatalog = () => {
   // Catch missing env vars at composable boundary so pages that *also*
   // happen to render scanner/collection components don't crash entirely
@@ -308,31 +287,31 @@ export const useCardCatalog = () => {
   // give the original prefix → similarity → alphabetical ordering.
   const searchCatalog = async (
     query: string,
-    opts: {
-      limit?: number;
-      page?: number;
-      language?: "EN" | "JP" | "ALL";
-      /** A card number like "012", "gg44" or "065/202". Bypasses the RPC. */
-      numberMatch?: string | null;
-      setMatch?: string | null;
-      /**
-       * Treat setMatch and numberMatch as alternatives rather than filters to
-       * combine. See ParsedSearch.setOrNumber — "pikachu 151" means a Pikachu
-       * in the 151 set OR one numbered 151, and combining them finds neither.
-       */
-      setOrNumber?: boolean;
-      rarityMatch?: string | null;
-      /**
-       * Every rarity an ambiguous code could mean, ORed together. "sr" is
-       * Secret, Shiny and Super Rare across the two languages; one of them is
-       * the wrong answer for most searchers.
-       */
-      rarityMatches?: string[] | null;
-      sort?: CatalogSort;
-    } = {},
+    opts: SearchOptions = {},
+  ): Promise<{ results: CatalogMatch[]; total: number; correctedQuery?: string }> => {
+    const first = await searchCatalogOnce(query, opts);
+    if (first.total > 0 || (opts.page ?? 0) > 0) return first;
+
+    // Nothing at all. If the name looks like a misspelt Pokémon ("charzard"),
+    // search the real name and say so, rather than showing an empty page.
+    // Only on page 0: a later page belongs to a search that already worked,
+    // and the caller pages with the corrected name it was handed.
+    const corrected = suggestNameCorrection(query);
+    if (!corrected) return first;
+    const second = await searchCatalogOnce(corrected, opts);
+    return second.total > 0 ? { ...second, correctedQuery: corrected } : first;
+  };
+
+  const searchCatalogOnce = async (
+    query: string,
+    opts: SearchOptions = {},
   ): Promise<{ results: CatalogMatch[]; total: number }> => {
     if (!supabase) return { results: [], total: 0 };
     const trimmed = query.trim();
+    // What the name becomes in `name ILIKE '%…%'`: punctuation, accents and
+    // apostrophes the searcher left out no longer stop a match ("mr mime",
+    // "farfetchd", "flabebe"). See shared/search-name.ts.
+    const namePattern = nameSearchPattern(trimmed);
     const setMatch = opts.setMatch?.trim() || null;
     const rarityMatch = opts.rarityMatch?.trim() || null;
     // Either a usable name, or something to filter on. A number counts —
@@ -398,7 +377,7 @@ export const useCardCatalog = () => {
           q = q.ilike("rarity", `%${rarityMatch}%`);
         }
 
-        if (trimmed.length >= 2) q = q.ilike("name", `%${trimmed}%`);
+        if (trimmed.length >= 2 && namePattern) q = q.ilike("name", `%${namePattern}%`);
         if (setMatch && !opts.setOrNumber) q = q.ilike("group_name", `%${setMatch}%`);
         if (opts.language && opts.language !== "ALL") q = q.eq("language", opts.language);
         return q;
@@ -431,7 +410,7 @@ export const useCardCatalog = () => {
     }
 
     const { data, error } = await supabase.rpc("search_catalog", {
-      q: trimmed,
+      q: namePattern,
       page: opts.page ?? 0,
       page_size: opts.limit ?? 28,
       lang: opts.language ?? "EN",
@@ -520,7 +499,7 @@ export const useCardCatalog = () => {
     const missing = cards.filter((c) => !c.price).map((c) => c.productId);
     if (!supabase || missing.length === 0) return cards;
     const best = new Map<number, any>();
-    const CHUNK = 200;
+    const CHUNK = 100; // the Dex proxy's id-list cap (shared/dex-proxy.ts)
     for (let i = 0; i < missing.length; i += CHUNK) {
       const { data, error } = await supabase
         .from("card_price_sources")
@@ -700,7 +679,7 @@ export const useCardCatalog = () => {
     await ensureRate();
     // PostgREST .in() supports a few thousand IDs per call, but chunking
     // keeps URLs short and stays well under any proxy limits.
-    const CHUNK = 200;
+    const CHUNK = 100; // the Dex proxy's id-list cap (shared/dex-proxy.ts)
     const all: CatalogMatch[] = [];
     for (let i = 0; i < productIds.length; i += CHUNK) {
       const chunk = productIds.slice(i, i + CHUNK);
@@ -732,7 +711,7 @@ export const useCardCatalog = () => {
   ): Promise<Map<number, string>> => {
     const dates = new Map<number, string>();
     if (!supabase || productIds.length === 0) return dates;
-    const CHUNK = 200;
+    const CHUNK = 100; // the Dex proxy's id-list cap (shared/dex-proxy.ts)
     for (let i = 0; i < productIds.length; i += CHUNK) {
       const { data, error } = await supabase
         .from("cards_catalog")
@@ -809,7 +788,7 @@ export const useCardCatalog = () => {
     await ensureRate();
 
     const uniqueIds = [...new Set(productIds)];
-    const CHUNK = 200;
+    const CHUNK = 50; // the Dex proxy's history cap (shared/dex-proxy.ts)
     for (let i = 0; i < uniqueIds.length; i += CHUNK) {
       const chunk = uniqueIds.slice(i, i + CHUNK);
       const { data, error } = await supabase
@@ -879,9 +858,10 @@ export const useCardCatalog = () => {
       startTime = Math.max(...tracked.map((item) => dayTime(item.points[0]!.date)));
     }
 
-    // Aggregate only dates actually observed for every tracked card. Carrying
-    // an old value forward would disguise stale or missing snapshots as fresh
-    // market data and can create a misleading collection total.
+    // Aggregate only dates every tracked card has a value for. Each card's
+    // series is already carried forward between price changes (historyPoints),
+    // but a card with no price for a day (none published, or before its first
+    // point) leaves that day out rather than counting it as zero.
     const valuesByCard = tracked.map(
       (item) => new Map(item.points.map((point) => [point.date, point.market])),
     );

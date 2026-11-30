@@ -454,12 +454,17 @@
 
       <template v-else>
         <div class="flex items-center justify-between mb-4 gap-3">
-          <h2 class="eyebrow">Search results</h2>
+          <h2 class="eyebrow tabular-price">
+            {{ searchTotal.toLocaleString("en-US") }} Result{{ searchTotal === 1 ? "" : "s" }}
+          </h2>
           <div class="flex items-center gap-3">
+            <!-- The total is the title now; this only says how many are on
+                 screen, and only while more are still to load. -->
             <span
+              v-if="refreshing || searchResults.length < searchTotal"
               class="text-xs text-ink-soft dark:text-zinc-500 tabular-price"
             >
-              {{ refreshing ? "Searching…" : `${searchResults.length} of ${searchTotal}` }}
+              {{ refreshing ? "Searching…" : `${searchResults.length} shown` }}
             </span>
             <button
               type="button"
@@ -470,6 +475,15 @@
             </button>
           </div>
         </div>
+        <!-- A misspelt name found nothing, so the search tried the real one.
+             Say so, or the results look unrelated to what was typed. -->
+        <p
+          v-if="correctedQuery"
+          class="-mt-2 mb-3 text-xs text-ink-soft dark:text-zinc-400"
+        >
+          No cards matched “{{ parsed.name }}”. Showing results for
+          <span class="font-semibold text-ink dark:text-white">“{{ correctedQuery }}”</span>.
+        </p>
         <!-- Same flat hairline grid as Your collection: owned results get
              the ⋮ manage sheet, the rest an add button. -->
         <div
@@ -925,7 +939,12 @@ const parsed = computed(() =>
 // to every language on its own whenever a query named something with no
 // English printing — a patch applied three times for three symptoms of the
 // English-only default that is now gone.
-const effectiveLanguage = computed(() => languageFilter.value);
+//
+// A language typed into the query ("pikachu jp") is the one exception, the
+// same way a typed set beats the set dropdown: it was asked for just now.
+const effectiveLanguage = computed(
+  () => parsed.value.languageHint ?? languageFilter.value,
+);
 
 // What the query said, else what the dropdown says. Typing beats the dropdown
 // so a smart query is not silently narrowed by a filter left over from an
@@ -940,6 +959,9 @@ const effectiveRarityMatch = computed(
 const searchResults = useState<CatalogMatch[]>("collection:results", () => []);
 const searchTotal = useState("collection:total", () => 0);
 const searchPage = useState("collection:page", () => 0);
+// The real name searched in place of a misspelt one ("charzard"), so later
+// pages ask for the same thing page one found.
+const correctedQuery = useState<string | null>("collection:corrected", () => null);
 // Where they were, and whether returning here should put them back there.
 // Only a trip into a card counts — arriving from the nav bar is a fresh visit
 // and should start at the top.
@@ -976,6 +998,7 @@ const clearSearch = () => {
   searchResults.value = [];
   searchTotal.value = 0;
   searchPage.value = 0;
+  correctedQuery.value = null;
   hasRunSearch.value = false;
 };
 
@@ -993,6 +1016,10 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   // Not while they are still typing, though.
   if (!opts.typing) dismissKeyboard();
   appliedQuery.value = searchInput.value;
+  // Spin now, not after the set list arrives. On a first visit that list
+  // (/api/catalog/facets, four aggregates over the whole catalogue) can take
+  // seconds, and with no spinner the page looked frozen and Enter did nothing.
+  searchLoading.value = true;
   // The set list is what turns "ssp" into Surging Sparks.
   await loadDropdowns();
   if (request !== searchRequest) return;
@@ -1006,6 +1033,7 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   ) {
     // Nothing left to search for: an emptied box (or reset filters) means
     // "back to my collection", not "keep the last results on screen".
+    searchLoading.value = false;
     if (hasRunSearch.value) clearSearch();
     return;
   }
@@ -1013,7 +1041,7 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   hasRunSearch.value = true;
   searchLoading.value = true;
   refreshing.value = true;
-  const { results, total } = await searchCatalog(trimmed, {
+  const { results, total, correctedQuery: corrected } = await searchCatalog(trimmed, {
     limit: SEARCH_PAGE_SIZE,
     page: 0,
     language: effectiveLanguage.value,
@@ -1028,6 +1056,7 @@ const runSearch = async (opts: { typing?: boolean } = {}) => {
   if (request !== searchRequest) return;
   searchResults.value = priced;
   searchTotal.value = total;
+  correctedQuery.value = corrected ?? null;
   searchLoading.value = false;
   refreshing.value = false;
 };
@@ -1060,7 +1089,7 @@ const loadMore = async () => {
   searchLoading.value = true;
   const request = searchRequest;
   const nextPage = searchPage.value + 1;
-  const { results } = await searchCatalog(parsed.value.name.trim(), {
+  const { results } = await searchCatalog(correctedQuery.value ?? parsed.value.name.trim(), {
     limit: SEARCH_PAGE_SIZE,
     page: nextPage,
     language: effectiveLanguage.value,

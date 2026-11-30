@@ -74,7 +74,10 @@ if (!users.length) {
 
 // ── Cards: pull a random slice of the real catalogue ──────────────────
 const SUPA = env.NUXT_PUBLIC_SUPABASE_URL;
-const KEY = env.NUXT_PUBLIC_SUPABASE_ANON_KEY;
+// The service key: the anon key loses read access once
+// supabase/lock-anon-reads.sql has run.
+const KEY =
+  env.NUXT_SUPABASE_SERVICE_KEY || env.SUPABASE_SERVICE_KEY || env.NUXT_PUBLIC_SUPABASE_ANON_KEY;
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}` };
 
 // Retried: this one request gates the whole run, and it fails intermittently
@@ -102,7 +105,7 @@ const readTotal = async () => {
 const { total, status: countStatus } = await readTotal();
 if (!total) {
   console.error(`Could not read catalogue size from Supabase (${countStatus}).`);
-  console.error("Checked NUXT_PUBLIC_SUPABASE_URL and NUXT_PUBLIC_SUPABASE_ANON_KEY.");
+  console.error("Checked NUXT_PUBLIC_SUPABASE_URL and NUXT_SUPABASE_SERVICE_KEY.");
   process.exit(1);
 }
 
