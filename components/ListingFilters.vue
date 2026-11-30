@@ -1,11 +1,18 @@
 <template>
-  <!-- ── SIDEBAR MODE (desktop inline panel) ─────────────────────────── -->
+  <!-- ── SIDEBAR MODE (desktop rail) ────────────────────────────────── -->
   <template v-if="sidebar">
     <div>
-      <div class="flex items-center justify-between pb-3">
-        <p class="text-sm font-bold text-ink dark:text-white">Filters</p>
+      <div class="flex items-baseline justify-between gap-2 pb-3">
+        <p class="text-sm font-bold text-ink dark:text-white">
+          Filters
+          <span
+            v-if="resultCount != null"
+            class="ml-1 text-micro font-medium text-ink-muted dark:text-zinc-400 tabular-nums"
+          >{{ resultLabel }}</span>
+        </p>
         <button
           v-if="filters.activeCount.value > 0"
+          type="button"
           @click="filters.reset()"
           class="text-micro font-semibold text-ink-muted dark:text-zinc-400 hover:text-pokemon-red transition-colors"
         >
@@ -23,6 +30,7 @@
             :key="opt.value"
             type="button"
             @click="filters.sort.value = opt.value"
+            :aria-pressed="filters.sort.value === opt.value"
             class="text-left text-label px-2.5 py-1.5 rounded-lg font-medium transition-colors"
             :class="
               filters.sort.value === opt.value
@@ -35,27 +43,19 @@
         </div>
       </section>
 
-      <!-- Game — moved in from the pills above the grid. Always open, like
-           Sort: it is a single short choice. -->
+      <!-- Game: always open, like Sort; a single short choice. -->
       <section
-        v-if="tcgCounts && tcgCounts.length > 1"
+        v-if="showGame"
         class="py-3 border-t border-black/[0.06] dark:border-white/[0.08]"
       >
         <p class="sb-label">Game</p>
-        <div class="flex flex-wrap gap-1.5 mt-2">
-          <ListingFilterPill
-            v-for="{ type, count } in tcgCounts"
-            :key="type"
-            size="sm"
-            :active="filters.tcg.value === type"
-            @click="filters.tcg.value = type"
-          >{{ type }} <span class="ml-0.5 opacity-60 tabular-nums">{{ count }}</span></ListingFilterPill>
+        <div class="mt-2">
+          <ListingFilterOptions :filters="filters" group="game" :tcg-counts="tcgCounts" compact />
         </div>
       </section>
 
-      <!-- Everything else collapses. Showing six expanded groups at once made
-           the rail a wall of chips; a collapsed group still advertises its
-           active count so nothing hides silently. -->
+      <!-- Everything else collapses. A collapsed group still shows its active
+           count so nothing hides silently. -->
       <FilterGroup
         v-for="g in groups"
         :key="g.id"
@@ -64,78 +64,7 @@
         :open="isOpen(g.id)"
         @toggle="toggleSection(g.id)"
       >
-        <!-- Status (auction only) -->
-        <div v-if="g.id === 'status'" class="flex flex-wrap gap-1.5">
-          <ListingFilterPill
-            v-for="o in STATUS_OPTS"
-            :key="o.v"
-            size="sm"
-            :active="filters.statuses.value.includes(o.v as any)"
-            @click="toggle(filters.statuses, o.v)"
-          >{{ o.l }}</ListingFilterPill>
-        </div>
-
-        <!-- Time left (auction only) -->
-        <div v-else-if="g.id === 'time'" class="flex flex-wrap gap-1.5">
-          <ListingFilterPill
-            v-for="o in TIME_OPTS"
-            :key="o.v"
-            size="sm"
-            :active="filters.timeBuckets.value.includes(o.v as any)"
-            @click="toggle(filters.timeBuckets, o.v)"
-          >{{ o.l }}</ListingFilterPill>
-        </div>
-
-        <!-- Price range -->
-        <div v-else-if="g.id === 'price'" class="flex items-center gap-2">
-          <input
-            type="number" inputmode="decimal" placeholder="Min"
-            :value="filters.priceMin.value ?? ''"
-            @input="onPriceInput($event, 'min')"
-            class="no-spin flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-label text-ink dark:text-white"
-          />
-          <span class="text-xs text-ink-soft dark:text-zinc-500">—</span>
-          <input
-            type="number" inputmode="decimal" placeholder="Max"
-            :value="filters.priceMax.value ?? ''"
-            @input="onPriceInput($event, 'max')"
-            class="no-spin flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-label text-ink dark:text-white"
-          />
-        </div>
-
-        <!-- Set name -->
-        <input
-          v-else-if="g.id === 'set'"
-          type="text" v-model="filters.setQuery.value" placeholder="Search set…"
-          class="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-label text-ink dark:text-white"
-        />
-
-        <!-- Product type -->
-        <div v-else-if="g.id === 'product'" class="flex flex-wrap gap-1.5">
-          <ListingFilterPill
-            v-for="t in PRODUCT_TYPES" :key="t" size="sm"
-            :active="filters.productTypes.value.includes(t as any)"
-            @click="toggle(filters.productTypes, t)"
-          >{{ t }}</ListingFilterPill>
-        </div>
-
-        <!-- Condition -->
-        <div v-else-if="g.id === 'condition'" class="flex flex-wrap gap-1.5">
-          <ListingFilterPill
-            v-for="c in UNGRADED_CONDITIONS" :key="c" size="sm"
-            :active="filters.conditions.value.includes(c)"
-            @click="toggle(filters.conditions, c)"
-          >{{ shortCondition(c) }}</ListingFilterPill>
-        </div>
-
-        <!-- Language -->
-        <div v-else-if="g.id === 'language'" class="flex flex-wrap gap-1.5">
-          <ListingFilterPill
-            v-for="l in CARD_LANGUAGES" :key="l.code" size="sm"
-            :active="filters.languages.value.includes(l.code)"
-            @click="toggle(filters.languages, l.code)"
-          >{{ l.code }}</ListingFilterPill>
-        </div>
+        <ListingFilterOptions :filters="filters" :group="g.id" compact />
       </FilterGroup>
     </div>
   </template>
@@ -217,190 +146,100 @@
       </div>
 
       <!-- Sort sheet: one tap picks and closes -->
-      <Teleport to="body">
-        <Transition enter-active-class="transition-opacity duration-200" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition-opacity duration-150" leave-from-class="opacity-100" leave-to-class="opacity-0">
-          <div v-if="sortOpen" class="fixed inset-0 z-50 bg-black/50" @click="sortOpen = false" />
-        </Transition>
-        <Transition enter-active-class="transition-transform duration-300 ease-premium" enter-from-class="translate-y-full" enter-to-class="translate-y-0" leave-active-class="transition-transform duration-200 ease-premium" leave-from-class="translate-y-0" leave-to-class="translate-y-full">
-          <div
-            v-if="sortOpen"
-            class="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white dark:bg-zinc-900 border-t border-gray-200 dark:border-zinc-700 shadow-2xl pb-[env(safe-area-inset-bottom)]"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Sort by"
-          >
-            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-zinc-800">
-              <h3 class="text-base font-bold text-ink dark:text-white">Sort by</h3>
-              <button type="button" @click="sortOpen = false" class="-m-1 p-2 text-ink-muted dark:text-zinc-400 hover:text-ink dark:hover:text-white" aria-label="Close">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-            <ul class="py-1">
-              <li v-for="opt in sortOptions" :key="opt.value">
-                <button
-                  type="button"
-                  @click="pickSort(opt.value)"
-                  class="w-full flex items-center justify-between gap-3 px-4 min-h-[48px] text-left text-body-ui transition-colors active:bg-black/[0.04] dark:active:bg-white/[0.06]"
-                  :class="filters.sort.value === opt.value ? 'font-semibold text-ink dark:text-white' : 'text-ink-muted dark:text-zinc-300'"
-                  :aria-pressed="filters.sort.value === opt.value"
-                >
-                  {{ opt.label }}
-                  <svg v-if="filters.sort.value === opt.value" class="w-4 h-4 text-pokemon-red shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                </button>
-              </li>
-            </ul>
+      <BottomSheet v-model:open="sortOpen" title="Sort by">
+        <ul class="-mx-5 pb-1">
+          <li v-for="opt in sortOptions" :key="opt.value">
+            <button
+              type="button"
+              @click="pickSort(opt.value)"
+              class="w-full flex items-center justify-between gap-3 px-5 min-h-[48px] text-left text-body-ui transition-colors active:bg-black/[0.04] dark:active:bg-white/[0.06]"
+              :class="filters.sort.value === opt.value ? 'font-semibold text-ink dark:text-white' : 'text-ink-muted dark:text-zinc-300'"
+              :aria-pressed="filters.sort.value === opt.value"
+            >
+              {{ opt.label }}
+              <svg v-if="filters.sort.value === opt.value" class="w-4 h-4 text-pokemon-red shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </button>
+          </li>
+        </ul>
+      </BottomSheet>
+
+      <!-- Filters sheet: the same groups as the desktop rail, all open. -->
+      <BottomSheet v-model:open="open" title="Filters">
+        <div class="space-y-5 pt-2 pb-4">
+          <section v-if="showGame">
+            <p class="mb-2 text-xs font-semibold text-ink-muted dark:text-zinc-400">Game</p>
+            <ListingFilterOptions :filters="filters" group="game" :tcg-counts="tcgCounts" />
+          </section>
+          <section v-for="g in groups" :key="g.id">
+            <p class="mb-2 text-xs font-semibold text-ink-muted dark:text-zinc-400">{{ g.label }}</p>
+            <ListingFilterOptions :filters="filters" :group="g.id" />
+          </section>
+        </div>
+        <template #footer>
+          <div class="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              @click="filters.reset()"
+              :disabled="filters.activeCount.value === 0"
+              class="-ml-2 px-2 min-h-[44px] text-sm font-semibold text-ink-muted dark:text-zinc-400 disabled:opacity-40"
+            >
+              Clear all
+            </button>
+            <button
+              type="button"
+              @click="open = false"
+              class="px-5 min-h-[44px] rounded-full bg-pokemon-red text-white text-sm font-bold tabular-nums active:scale-[0.97] transition-transform"
+            >
+              {{ showResultsLabel }}
+            </button>
           </div>
-        </Transition>
-      </Teleport>
-      <!-- Filters sheet -->
-      <Teleport to="body">
-        <Transition enter-active-class="transition-opacity duration-200" enter-from-class="opacity-0" enter-to-class="opacity-100" leave-active-class="transition-opacity duration-150" leave-from-class="opacity-100" leave-to-class="opacity-0">
-          <div v-if="open" class="fixed inset-0 z-50 bg-black/50" @click="open = false" />
-        </Transition>
-        <Transition enter-active-class="transition-transform duration-300 ease-premium" enter-from-class="translate-y-full" enter-to-class="translate-y-0" leave-active-class="transition-transform duration-200 ease-premium" leave-from-class="translate-y-0" leave-to-class="translate-y-full">
-          <div v-if="open" class="fixed inset-x-0 bottom-0 z-50 flex flex-col max-h-[90vh] rounded-t-2xl bg-white dark:bg-zinc-900 border-t border-gray-200 dark:border-zinc-700 shadow-2xl">
-            <!-- Header -->
-            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-zinc-800">
-              <h3 class="text-base font-bold text-ink dark:text-white">Filters</h3>
-              <button type="button" @click="open = false" class="-m-1 p-2 text-ink-muted dark:text-zinc-400 hover:text-ink dark:hover:text-white" aria-label="Close">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <!-- Scrollable content -->
-            <div class="flex-1 overflow-y-auto p-4 space-y-5">
-              <!-- Game -->
-              <section v-if="tcgCounts && tcgCounts.length > 1">
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Game</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="{ type, count } in tcgCounts" :key="type" :active="filters.tcg.value === type" @click="filters.tcg.value = type">{{ type }} <span class="ml-0.5 opacity-60 tabular-nums">{{ count }}</span></ListingFilterPill>
-                </div>
-              </section>
-
-              <!-- Status (auction only) -->
-              <section v-if="showAuctionSort">
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Status</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="o in [{ v: 'live', l: 'Live' }, { v: 'ended', l: 'Ended' }]" :key="o.v" :active="filters.statuses.value.includes(o.v as any)" @click="toggle(filters.statuses, o.v)">{{ o.l }}</ListingFilterPill>
-                </div>
-              </section>
-
-              <!-- Time left (auction only) -->
-              <section v-if="showAuctionSort">
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Time left</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="o in [{ v: 'ending-soon', l: '< 1 hour' }, { v: 'today', l: 'Today' }, { v: 'longer', l: 'Later' }]" :key="o.v" :active="filters.timeBuckets.value.includes(o.v as any)" @click="toggle(filters.timeBuckets, o.v)">{{ o.l }}</ListingFilterPill>
-                </div>
-              </section>
-
-              <!-- Price -->
-              <section>
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Price (RM)</p>
-                <div class="flex items-center gap-2">
-                  <input type="number" inputmode="decimal" placeholder="Min" :value="filters.priceMin.value ?? ''" @input="onPriceInput($event, 'min')" class="no-spin flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-ink dark:text-white" />
-                  <span class="text-ink-muted dark:text-zinc-500">—</span>
-                  <input type="number" inputmode="decimal" placeholder="Max" :value="filters.priceMax.value ?? ''" @input="onPriceInput($event, 'max')" class="no-spin flex-1 min-w-0 px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-ink dark:text-white" />
-                </div>
-              </section>
-
-              <!-- Set -->
-              <section>
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Set</p>
-                <input type="text" v-model="filters.setQuery.value" placeholder="Search set name…" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm text-ink dark:text-white" />
-              </section>
-
-              <!-- Product -->
-              <section>
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Product</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="t in PRODUCT_TYPES" :key="t" :active="filters.productTypes.value.includes(t as any)" @click="toggle(filters.productTypes, t)">{{ t }}</ListingFilterPill>
-                </div>
-              </section>
-
-              <!-- Condition -->
-              <section>
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Condition</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="c in UNGRADED_CONDITIONS" :key="c" :active="filters.conditions.value.includes(c)" @click="toggle(filters.conditions, c)">{{ shortCondition(c) }}</ListingFilterPill>
-                </div>
-              </section>
-
-              <!-- Language -->
-              <section>
-                <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Language</p>
-                <div class="flex flex-wrap gap-1.5">
-                  <ListingFilterPill v-for="l in CARD_LANGUAGES" :key="l.code" :active="filters.languages.value.includes(l.code)" @click="toggle(filters.languages, l.code)">{{ l.code }}</ListingFilterPill>
-                </div>
-              </section>
-            </div>
-
-            <!-- Footer -->
-            <div class="flex items-center justify-between gap-3 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-gray-100 dark:border-zinc-800">
-              <button
-                type="button"
-                @click="filters.reset()"
-                :disabled="filters.activeCount.value === 0"
-                class="text-sm font-semibold text-ink-muted dark:text-zinc-400 disabled:opacity-40"
-              >
-                Reset
-              </button>
-              <button type="button" @click="open = false" class="px-5 py-2 rounded-full bg-pokemon-red text-white text-sm font-bold tabular-nums">
-                {{ showResultsLabel }}
-              </button>
-            </div>
-          </div>
-        </Transition>
-      </Teleport>
+        </template>
+      </BottomSheet>
     </div>
   </template>
 </template>
 
 <script setup lang="ts">
-import {
-  PRODUCT_TYPES,
-  UNGRADED_CONDITIONS,
-  CARD_LANGUAGES,
-} from "~/composables/useCardConstants";
 import type { ListingFilters } from "~/composables/useListingFilters";
+import {
+  sortOptionsFor,
+  priceRangeLabel,
+  shortCondition,
+  STATUS_OPTIONS,
+  TIME_LEFT_OPTIONS,
+  type ListingKind,
+  type SortKey,
+} from "~/shared/listing-filters";
 
+/**
+ * The filter panel for the shop and auctions grids. Both pages render the
+ * same component in two modes: `sidebar` for the desktop rail, otherwise the
+ * phone trigger row with its Sort and Filters sheets. Group contents come
+ * from ListingFilterOptions in both modes, so options and labels match.
+ */
 const props = defineProps<{
   filters: ListingFilters;
-  showAuctionSort?: boolean;
+  /** Which grid this filters: auctions add Status, Time left and their sorts. */
+  kind?: ListingKind;
   sidebar?: boolean;
   /** Games present in the feed, with "All" first. Hidden when only one. */
   tcgCounts?: { type: string; count: number }[];
-  /** How many items the current filters leave, shown on the filter
-   *  sheet's button. */
+  /** How many items the current filters leave. */
   resultCount?: number;
-  /** What one result is called in that count ("card", "auction"). */
-  noun?: string;
 }>();
 
 const open = ref(false);
 const sortOpen = ref(false);
-const noun = computed(() => props.noun ?? "card");
-
-const sortOptions = computed(() => {
-  const base = [
-    { value: "newest" as const, label: "Newest", short: "Newest" },
-    { value: "price-asc" as const, label: "Price: low to high", short: "Lowest price" },
-    { value: "price-desc" as const, label: "Price: high to low", short: "Highest price" },
-    { value: "most-viewed" as const, label: "Most viewed", short: "Most viewed" },
-  ];
-  if (props.showAuctionSort) {
-    base.push(
-      { value: "ending-soon" as const, label: "Ending soon", short: "Ending soon" },
-      { value: "most-bids" as const, label: "Most bids", short: "Most bids" },
-    );
-  }
-  return base;
-});
+const kind = computed<ListingKind>(() => props.kind ?? "card");
+const noun = computed(() => kind.value);
+const sortOptions = computed(() => sortOptionsFor(kind.value));
+// "All" plus one game is no choice at all, so the group needs two games, or
+// an active pick (restored from an earlier visit) that must stay visible.
+const showGame = computed(
+  () => (props.tcgCounts?.length ?? 0) > 2 || props.filters.tcg.value !== "All",
+);
 
 // Filters turns ink-filled while any are on, so the state reads at a glance.
 const triggerOff =
@@ -408,47 +247,25 @@ const triggerOff =
 const triggerOn =
   "border-ink dark:border-white bg-ink dark:bg-white text-white dark:text-ink";
 
-// The phone Sort button shows a short name so the row fits at 360px.
 const currentSort = computed(
   () => sortOptions.value.find((o) => o.value === props.filters.sort.value) ?? sortOptions.value[0]!,
 );
 
-const pickSort = (value: (typeof sortOptions.value)[number]["value"]) => {
+const pickSort = (value: SortKey) => {
   props.filters.sort.value = value;
   sortOpen.value = false;
 };
 
+const plural = (n: number) => `${n.toLocaleString("en-MY")} ${n === 1 ? noun.value : `${noun.value}s`}`;
+const resultLabel = computed(() => plural(props.resultCount ?? 0));
 const showResultsLabel = computed(() => {
   const n = props.resultCount;
   if (n == null) return "Show results";
   if (n === 0) return `No ${noun.value}s match`;
-  return `Show ${n.toLocaleString("en-MY")} ${n === 1 ? noun.value : `${noun.value}s`}`;
+  return `Show ${plural(n)}`;
 });
 
-const toggle = <T,>(arr: { value: T[] }, v: T) => {
-  const i = arr.value.indexOf(v);
-  if (i >= 0) arr.value.splice(i, 1);
-  else arr.value.push(v);
-};
-
-const onPriceInput = (e: Event, which: "min" | "max") => {
-  const raw = (e.target as HTMLInputElement).value;
-  const n = raw === "" ? null : Number(raw);
-  if (which === "min") props.filters.priceMin.value = Number.isFinite(n) ? n : null;
-  else props.filters.priceMax.value = Number.isFinite(n) ? n : null;
-};
-
-const STATUS_OPTS = [
-  { v: "live", l: "Live" },
-  { v: "ended", l: "Ended" },
-];
-const TIME_OPTS = [
-  { v: "ending-soon", l: "< 1h" },
-  { v: "today", l: "Today" },
-  { v: "longer", l: "Later" },
-];
-
-// ── Collapsible sidebar groups ──────────────────────────────────────────
+// ── Collapsible rail groups ─────────────────────────────────────────────
 // Only Price starts open. A group with an active selection auto-opens so a
 // filter can never be applied-but-invisible.
 const DEFAULT_OPEN = new Set(["price"]);
@@ -470,7 +287,7 @@ const groups = computed(() => {
     { id: "condition", label: "Condition", count: f.conditions.value.length, auctionOnly: false },
     { id: "language", label: "Language", count: f.languages.value.length, auctionOnly: false },
   ];
-  return all.filter((g) => !g.auctionOnly || props.showAuctionSort);
+  return all.filter((g) => !g.auctionOnly || kind.value === "auction");
 });
 
 const isOpen = (id: string) => {
@@ -482,10 +299,8 @@ const toggleSection = (id: string) => {
   manual.value = { ...manual.value, [id]: !isOpen(id) };
 };
 
-const shortCondition = (c: string) => {
-  const m = c.match(/\(([^)]+)\)/);
-  return m ? m[1] : c;
-};
+const labelOf = (opts: readonly { value: string; label: string }[], v: string) =>
+  opts.find((o) => o.value === v)?.label ?? v;
 
 const chips = computed(() => {
   const { filters } = props;
@@ -493,39 +308,26 @@ const chips = computed(() => {
   if (filters.tcg.value !== "All") {
     out.push({ id: "tcg", label: filters.tcg.value, remove: () => (filters.tcg.value = "All") });
   }
-  const push = (
-    id: string,
-    label: string,
-    arr: { value: any[] },
-    v: any,
-  ) => out.push({
-    id,
-    label,
-    remove: () => {
-      const i = arr.value.indexOf(v);
-      if (i >= 0) arr.value.splice(i, 1);
-    },
-  });
+  const push = (id: string, label: string, arr: { value: any[] }, v: any) =>
+    out.push({
+      id,
+      label,
+      remove: () => {
+        const i = arr.value.indexOf(v);
+        if (i >= 0) arr.value.splice(i, 1);
+      },
+    });
   filters.statuses.value.forEach((v) =>
-    push(`s-${v}`, v === "live" ? "Live" : "Ended", filters.statuses, v),
+    push(`s-${v}`, labelOf(STATUS_OPTIONS, v), filters.statuses, v),
   );
   filters.timeBuckets.value.forEach((v) =>
-    push(
-      `t-${v}`,
-      v === "ending-soon" ? "< 1h" : v === "today" ? "Today" : "Later",
-      filters.timeBuckets,
-      v,
-    ),
+    push(`t-${v}`, labelOf(TIME_LEFT_OPTIONS, v), filters.timeBuckets, v),
   );
-  filters.productTypes.value.forEach((v) =>
-    push(`p-${v}`, v, filters.productTypes, v),
-  );
+  filters.productTypes.value.forEach((v) => push(`p-${v}`, v, filters.productTypes, v));
   filters.conditions.value.forEach((v) =>
     push(`c-${v}`, shortCondition(v), filters.conditions, v),
   );
-  filters.languages.value.forEach((v) =>
-    push(`l-${v}`, v, filters.languages, v),
-  );
+  filters.languages.value.forEach((v) => push(`l-${v}`, v, filters.languages, v));
   if (filters.setQuery.value.trim()) {
     out.push({
       id: "set",
@@ -534,11 +336,9 @@ const chips = computed(() => {
     });
   }
   if (filters.priceMin.value != null || filters.priceMax.value != null) {
-    const lo = filters.priceMin.value ?? 0;
-    const hi = filters.priceMax.value;
     out.push({
       id: "price",
-      label: hi != null ? `RM ${lo}–${hi}` : `RM ${lo}+`,
+      label: priceRangeLabel(filters.priceMin.value, filters.priceMax.value),
       remove: () => {
         filters.priceMin.value = null;
         filters.priceMax.value = null;
@@ -550,15 +350,6 @@ const chips = computed(() => {
 </script>
 
 <style scoped>
-.no-spin::-webkit-outer-spin-button,
-.no-spin::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.no-spin {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
 /* Phone trigger buttons: 34px visible (kai's size), 44px to the finger. */
 .trigger {
   position: relative;
@@ -583,7 +374,7 @@ const chips = computed(() => {
 .trigger:active {
   transform: scale(0.97);
 }
-/* Compact sidebar section label */
+/* Rail section label (matches FilterGroup) */
 .sb-label {
   font-size: 13px;
   font-weight: 600;

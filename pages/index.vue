@@ -5,7 +5,7 @@
       v-if="!loading"
       class="hidden lg:block w-56 xl:w-60 shrink-0 sticky top-[8.75rem] self-start max-h-[calc(100vh-12.5rem)] overflow-y-auto no-scrollbar"
     >
-      <ListingFilters :filters="filters" :sidebar="true" :tcg-counts="tcgCounts" />
+      <ListingFilters :filters="filters" :sidebar="true" :tcg-counts="tcgCounts" :result-count="availableCards.length" />
     </aside>
 
     <!-- ── Main content ───────────────────────────────────────────────── -->
@@ -127,6 +127,7 @@
 <script setup lang="ts">
 import type { Card } from "~/composables/useCards";
 import { isAvailable } from "~/shared/card-availability";
+import { countByGame } from "~/shared/listing-filters";
 import { SHOP_PAGE_SIZE, SHOP_STATE_KEY } from "~/composables/useShopOrdering";
 
 useHead({
@@ -167,24 +168,8 @@ const dismissIntro = () => {
 const { cards, loading } = useCards();
 const filters = useListingFilters();
 
-// The game selector lives in the filter panel now; its state is filters.tcg.
-const tcgOf = (c: Card) => c.tcgType || "Pokemon";
-
-const tcgCounts = computed(() => {
-  const live = cards.value.filter(isAvailable);
-  const counts = new Map<string, number>();
-  counts.set("All", live.length);
-  for (const c of live) {
-    const t = tcgOf(c);
-    counts.set(t, (counts.get(t) ?? 0) + 1);
-  }
-  const rest = [...counts.entries()]
-    .filter(([type]) => type !== "All")
-    .sort((a, b) => b[1] - a[1]);
-  return [["All", counts.get("All") ?? 0] as [string, number], ...rest].map(
-    ([type, count]) => ({ type, count }),
-  );
-});
+// The game selector lives in the filter panel; its state is filters.tcg.
+const tcgCounts = computed(() => countByGame(cards.value.filter(isAvailable)));
 
 const { discoveryOrder } = useShopOrdering();
 
