@@ -161,13 +161,16 @@ $$ LANGUAGE sql IMMUTABLE;
 -- year, so dropping it would blank the oldest days of the chart.
 CREATE OR REPLACE FUNCTION trim_price_history(h JSONB, cutoff DATE)
 RETURNS JSONB AS $$
-  SELECT COALESCE(jsonb_agg(e ORDER BY e->>'date' DESC), '[]'::jsonb)
-  FROM jsonb_array_elements(COALESCE(h, '[]'::jsonb)) e
-  WHERE (e->>'date')::date > cutoff
-     OR e->>'date' = (
-       SELECT max(x->>'date') FROM jsonb_array_elements(h) x
-       WHERE (x->>'date')::date <= cutoff
-     );
+  -- The anchor is found once per call, not once per point: a per-point
+  -- subquery made converting old 268-point rows quadratic.
+  WITH pts AS (
+    SELECT e, (e->>'date')::date AS d
+    FROM jsonb_array_elements(COALESCE(h, '[]'::jsonb)) e
+  ),
+  anchor AS (SELECT max(d) AS d FROM pts WHERE d <= cutoff)
+  SELECT COALESCE(jsonb_agg(pts.e ORDER BY pts.d DESC), '[]'::jsonb)
+  FROM pts, anchor
+  WHERE pts.d > cutoff OR pts.d = anchor.d;
 $$ LANGUAGE sql IMMUTABLE;
 
 ------------------------------------------------------------------
@@ -189,7 +192,9 @@ DECLARE
   cutoff DATE := (NOW() AT TIME ZONE 'UTC')::date - 365;
   rows_affected INT;
 BEGIN
-  WITH cur AS (
+  -- MATERIALIZED so `base` is computed once per row; inlined, Postgres
+  -- re-ran the compaction for every reference to it below.
+  WITH cur AS MATERIALIZED (
     SELECT cp.product_id,
            COALESCE(
              (cp.prices->'Holofoil'->>'market')::numeric,
