@@ -3,10 +3,8 @@
     <div
       v-if="phase === 'loading'"
       class="flex justify-center py-24"
-      role="status"
-      aria-label="Loading"
     >
-      <div class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red" />
+      <TcgoLoader size="lg" />
     </div>
 
     <section v-else-if="phase === 'signed-out'" class="surface rounded-2xl px-6 py-14 text-center">

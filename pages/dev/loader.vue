@@ -32,7 +32,7 @@
     </div>
 
     <h2 class="mt-8 text-sm font-semibold text-ink dark:text-white">Dex</h2>
-    <section class="mt-3 rounded-2xl bg-white dark:bg-night-raised p-8 flex items-center justify-center gap-10 min-h-[200px]">
+    <section class="mt-3 rounded-2xl bg-white dark:bg-night-raised p-8 flex flex-wrap items-center justify-center gap-x-10 gap-y-8 min-h-[200px]">
       <DexLoader size="xl" />
       <DexLoader size="xl" tile />
     </section>

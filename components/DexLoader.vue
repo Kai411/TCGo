@@ -12,7 +12,9 @@
   the finished icon with a slow opacity pulse instead.
 
   Usage:
-    <DexLoader />                    // 40px, card in ink/white, line in red
+    <DexLoader />                    // 40px card with "TCGo Dex" under it
+    <DexLoader size="sm" />          // under 32px: the card alone
+    <DexLoader :logo="false" />      // card alone at any size
     <DexLoader size="lg" tile />     // white icon on the red Dex tile
     <DexLoader :size="120" label="Loading card" :delay="200" />
 -->
@@ -21,9 +23,14 @@
     role="status"
     class="dex-loader"
     :class="{ 'dex-loader--tile': tile }"
-    :style="{ width: `${px}px`, height: `${px}px`, '--dex-loader-delay': `${delay}ms` }"
+    :style="{ '--dex-loader-delay': `${delay}ms` }"
   >
-    <span class="dex-loader__tilt" aria-hidden="true">
+    <span
+      class="dex-loader__stage"
+      :style="{ width: `${px}px`, height: `${px}px` }"
+      aria-hidden="true"
+    >
+    <span class="dex-loader__tilt">
       <svg viewBox="0 0 24 24" focusable="false">
         <defs>
           <clipPath :id="cardClipId">
@@ -53,12 +60,34 @@
         </g>
       </svg>
     </span>
+    </span>
+
+    <!-- "TCGo Dex" lockup under the card: the real wordmark plus a red
+         "Dex" tab. Still, so the brand reads while the card moves. -->
+    <span
+      v-if="showLogo"
+      class="dex-loader__logo"
+      :style="{ height: `${logoPx}px`, marginTop: `${Math.round(px * 0.16)}px` }"
+      aria-hidden="true"
+    >
+      <svg :viewBox="TCGO_WORDMARK_VIEWBOX" focusable="false">
+        <path v-for="(d, i) in TCGO_LETTERS" :key="i" class="dex-loader__letters" :d="d" />
+        <path :d="TCGO_RING" :fill="TCGO_RED" fill-rule="evenodd" />
+      </svg>
+      <span class="dex-loader__tab" :style="{ fontSize: `${Math.round(logoPx * 0.78)}px` }">Dex</span>
+    </span>
     <span class="sr-only">{{ label }}</span>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import {
+  TCGO_LETTERS,
+  TCGO_RED,
+  TCGO_RING,
+  TCGO_WORDMARK_VIEWBOX,
+} from "~/shared/tcgo-logo-paths";
 
 type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
@@ -68,12 +97,14 @@ const props = withDefaults(
     size?: Size | number;
     /** White icon on the red rounded Dex tile. */
     tile?: boolean;
+    /** Show the "TCGo Dex" wordmark under the card (only at 32px and up). */
+    logo?: boolean;
     /** Read out by screen readers. */
     label?: string;
     /** ms before the loader fades in, so quick loads don't flash it. */
     delay?: number;
   }>(),
-  { size: "md", tile: false, label: "Loading", delay: 0 },
+  { size: "md", tile: false, logo: true, label: "Loading", delay: 0 },
 );
 
 const SIZES: Record<Size, number> = { xs: 16, sm: 24, md: 40, lg: 64, xl: 96 };
@@ -82,6 +113,11 @@ const px = computed(() =>
   typeof props.size === "number" ? props.size : SIZES[props.size] ?? SIZES.md,
 );
 
+// The wordmark is about a fifth of the card's height; under 32px it would
+// be unreadable, so small loaders (buttons, inline) show the card only.
+const showLogo = computed(() => props.logo && px.value >= 32);
+const logoPx = computed(() => Math.max(10, Math.round(px.value * 0.22)));
+
 // Per-instance id so several loaders on one page don't share a clip path.
 const cardClipId = `dex-loader-card-${useId()}`;
 </script>
@@ -89,11 +125,11 @@ const cardClipId = `dex-loader-card-${useId()}`;
 <style scoped>
 .dex-loader {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   line-height: 0;
   vertical-align: middle;
-  perspective: 240px;
   /* Card outline: ink on light, near-white on dark. Line and sparkle: Dex red. */
   color: #27272a;
   --dex-accent: #e3350d;
@@ -109,6 +145,39 @@ const cardClipId = `dex-loader-card-${useId()}`;
   --dex-accent: #fff;
 }
 
+.dex-loader__stage {
+  display: block;
+  perspective: 240px;
+}
+.dex-loader__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+}
+.dex-loader__logo svg {
+  height: 100%;
+  width: auto;
+}
+.dex-loader__letters {
+  /* Logo graphite on light, near-white on dark (as in the navbar logo). */
+  fill: #45464a;
+}
+:root.dark .dex-loader__letters {
+  fill: #f4f4f5;
+}
+.dex-loader__tab {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 0.32em;
+  border-radius: 0.28em;
+  background: #e3350d;
+  color: #fff;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
 .dex-loader__tilt {
   display: block;
   width: 100%;
@@ -116,7 +185,7 @@ const cardClipId = `dex-loader-card-${useId()}`;
   transform-style: preserve-3d;
   animation: dex-loader-tilt 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-.dex-loader svg {
+.dex-loader__tilt svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -288,7 +357,40 @@ const cardClipId = `dex-loader-card-${useId()}`;
   .dex-loader__sparkle {
     animation: none;
   }
-  .dex-loader__tilt {
+  .dex-loader__stage {
+  display: block;
+  perspective: 240px;
+}
+.dex-loader__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+}
+.dex-loader__logo svg {
+  height: 100%;
+  width: auto;
+}
+.dex-loader__letters {
+  /* Logo graphite on light, near-white on dark (as in the navbar logo). */
+  fill: #45464a;
+}
+:root.dark .dex-loader__letters {
+  fill: #f4f4f5;
+}
+.dex-loader__tab {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 0.32em;
+  border-radius: 0.28em;
+  background: #e3350d;
+  color: #fff;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.dex-loader__tilt {
     transform: none;
   }
   .dex-loader__line {

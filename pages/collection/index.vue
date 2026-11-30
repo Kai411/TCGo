@@ -322,9 +322,7 @@
     <!-- ── Your collection ─────────────────────────────────────────── -->
     <section v-if="!showingSearch" class="pt-5">
       <div v-if="collectionLoading" class="flex justify-center py-16">
-        <div
-          class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red"
-        />
+        <DexLoader size="lg" label="Loading your Dex" />
       </div>
 
       <!-- Signed out: there is no "your Dex" yet, so say what the page is
@@ -417,9 +415,7 @@
         v-if="searchLoading && searchResults.length === 0"
         class="flex justify-center py-16"
       >
-        <div
-          class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red"
-        />
+        <DexLoader size="lg" label="Searching" />
       </div>
 
       <p
@@ -512,11 +508,7 @@
           ref="loadMoreSentinel"
           class="mt-4 flex justify-center py-4"
         >
-          <span
-            class="h-5 w-5 animate-spin rounded-full border-2 border-black/[0.12] border-t-pokemon-red dark:border-white/[0.16] dark:border-t-pokemon-red"
-            aria-hidden="true"
-          />
-          <span class="sr-only">Loading more results</span>
+          <DexLoader size="sm" label="Loading more results" />
         </div>
         <p
           v-else-if="searchResults.length >= SEARCH_PAGE_SIZE"
