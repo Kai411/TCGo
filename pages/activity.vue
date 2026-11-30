@@ -50,7 +50,7 @@
       </div>
 
       <div v-if="loading" class="flex justify-center py-16">
-        <div class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red"/>
+        <TcgoLoader label="Loading activity" />
       </div>
 
       <template v-else>
@@ -72,7 +72,7 @@
           </div>
 
           <div v-if="ordersLoadingBuyer" class="flex justify-center py-12">
-            <div class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red"/>
+            <TcgoLoader label="Loading orders" />
           </div>
 
           <!-- Filtered, so a buyer whose only order was absorbed into another

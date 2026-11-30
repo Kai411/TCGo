@@ -1,11 +1,11 @@
 <template>
   <div class="max-w-6xl mx-auto">
-    <!-- Phone: the hero below carries an icon-only back button, so this
-         labelled one is desktop only — except while loading or on "not
-         found", where there is no hero yet. -->
+    <!-- Phone: the hero below (and its loading skeleton) carries an
+         icon-only back button, so this labelled one is desktop only, except
+         on "not found", where there is no hero. -->
     <button
       type="button"
-      :class="card && !loading ? 'hidden lg:inline-flex' : ''"
+      :class="card || loading ? 'hidden lg:inline-flex' : ''"
       class="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm lg:mb-5 lg:min-h-0 font-semibold text-ink-muted dark:text-zinc-400 hover:text-ink dark:hover:text-white transition-colors"
       @click="goBack"
     >
@@ -24,11 +24,11 @@
       Back to TCGo Dex
     </button>
 
-    <div v-if="loading" class="flex justify-center py-24">
-      <div
-        class="animate-spin rounded-full h-7 w-7 border-2 border-ink/10 border-t-pokemon-red"
-      />
-    </div>
+    <DexCardHeroSkeleton
+      v-if="loading"
+      :chart-height="chartHeight"
+      @back="goBack"
+    />
 
     <div v-else-if="!card" class="surface rounded-2xl py-20 px-5 text-center">
       <p class="text-lg font-bold text-ink dark:text-white">Card not found</p>
@@ -218,9 +218,7 @@
         </div>
 
         <div v-if="listingsLoading" class="flex justify-center py-12">
-          <div
-            class="animate-spin rounded-full h-5 w-5 border-2 border-ink/10 border-t-pokemon-red"
-          />
+          <DexLoader size="sm" label="Loading listings" />
         </div>
 
         <div
@@ -382,9 +380,7 @@
         </div>
 
         <div v-if="listingsLoading" class="flex justify-center py-12">
-          <div
-            class="animate-spin rounded-full h-5 w-5 border-2 border-ink/10 border-t-pokemon-red"
-          />
+          <DexLoader size="sm" label="Loading listings" />
         </div>
 
         <div

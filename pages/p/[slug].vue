@@ -33,7 +33,7 @@
     </span>
 
     <div v-if="loading" class="flex min-h-[100dvh] items-center justify-center">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-ink/10 border-t-pokemon-red" />
+      <TcgoLoader size="lg" />
     </div>
 
     <!-- Image only: the image is the page. Full width on phones, centred and

@@ -2,9 +2,7 @@
   <div>
     <!-- Loading -->
     <div v-if="profileLoading" class="flex justify-center py-24">
-      <div
-        class="animate-spin rounded-full h-8 w-8 border-2 border-ink/10 border-t-pokemon-red"
-      />
+      <TcgoLoader size="lg" label="Loading profile" />
     </div>
 
     <!-- Not found -->
@@ -331,7 +329,7 @@
       <!-- Collection tab -->
       <div v-if="activeTab === 'collection'">
         <div v-if="loadingCollection" class="flex justify-center py-16">
-          <div class="animate-spin rounded-full h-6 w-6 border-2 border-ink/10 border-t-pokemon-red"/>
+          <DexLoader size="lg" label="Loading collection" />
         </div>
         <template v-else>
           <!-- Summary strip. Sits between the tab bar's hairline and the

@@ -118,7 +118,7 @@
       <!-- ── Reserving stock ─────────────────────────────────────────── -->
       <template v-else-if="phase === 'starting'">
         <div class="py-10 text-center">
-          <span class="inline-block animate-spin rounded-full h-7 w-7 border-b-2 border-pokemon-red" />
+          <TcgoLoader label="Holding the cards" />
           <p class="mt-4 text-sm font-medium text-ink dark:text-white">Holding the cards…</p>
           <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">
             Making sure nobody buys them online while you take payment.

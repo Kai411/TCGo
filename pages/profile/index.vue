@@ -29,7 +29,7 @@
       </Transition>
 
       <div v-if="loading" class="flex justify-center py-12">
-        <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-pokemon-red"></div>
+        <TcgoLoader />
       </div>
 
       <template v-else>

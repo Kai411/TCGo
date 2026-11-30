@@ -199,7 +199,7 @@
 
       <!-- Reconciling progress -->
       <div v-else-if="step === 'reviewing'" class="panel mc-card mc-card-pad text-center">
-        <div class="animate-spin rounded-full h-7 w-7 border-2 border-ink/10 border-t-pokemon-red mx-auto mb-4"/>
+        <DexLoader size="lg" :logo="false" class="mx-auto mb-4" label="Matching your cards" />
         <p class="text-sm font-semibold text-ink dark:text-white">
           {{ flow === "photos" ? "Identifying cards…" : "Matching to catalog…" }}
         </p>

@@ -36,6 +36,14 @@
         <div class="overflow-y-auto overscroll-contain px-5">
           <slot />
         </div>
+        <!-- Optional pinned actions (e.g. "Clear all" + "Show 24 cards"),
+             outside the scroll area so they stay in reach. -->
+        <div
+          v-if="$slots.footer"
+          class="mt-1 border-t border-black/[0.06] px-5 pt-3 dark:border-white/[0.08]"
+        >
+          <slot name="footer" />
+        </div>
       </div>
     </Transition>
   </Teleport>

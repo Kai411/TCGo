@@ -9,7 +9,7 @@
 // requests a real Dex screen makes are forwarded, with the service key. Once
 // the anon role's read access is revoked (supabase/lock-anon-reads.sql), this
 // is the only way in, and it sits behind Netlify's per-IP rate limit
-// (netlify/edge-functions/rate-limit-dex.ts).
+// (netlify/edge-functions/dex-proxy.ts).
 //
 // The rules bound how much one request can return, so the rate limit bounds
 // how fast one IP can copy the Dex. They do not make copying impossible: see
