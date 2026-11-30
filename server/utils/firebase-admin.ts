@@ -15,9 +15,20 @@ const getAdminApp = (): App => {
     adminApp = existing;
   } else {
     const config = useRuntimeConfig();
-    const sa = JSON.parse(
-      Buffer.from(config.firebaseServiceAccount as string, "base64").toString("utf8"),
-    );
+    const raw = String(config.firebaseServiceAccount || "").trim();
+    if (!raw) {
+      throw new Error(
+        "Firebase Admin is not configured: NUXT_FIREBASE_SERVICE_ACCOUNT is empty on this site",
+      );
+    }
+    let sa: Record<string, unknown>;
+    try {
+      sa = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
+    } catch {
+      throw new Error(
+        "Firebase Admin is not configured: NUXT_FIREBASE_SERVICE_ACCOUNT is not base64 service-account JSON",
+      );
+    }
     adminApp = initializeApp({
       credential: cert(sa),
       // Auction bids and live price live in RTDB, so settlement needs it.
