@@ -286,8 +286,21 @@
         </div>
 
         <!-- Bulk action bar -->
+        <!-- Laid out on the list's own columns: the checkbox sits over the
+             rows' checkboxes and the count starts where card names start,
+             so the bar reads as part of the table below it. -->
         <div v-if="selected.size" class="mc-card inv-bulk mb-3">
-          <div class="flex items-center gap-2">
+          <label class="inv-bulk-lead">
+            <input
+              type="checkbox"
+              checked
+              :indeterminate="!allFilteredSelected"
+              class="rounded"
+              aria-label="Clear selection"
+              @change="clearSelection"
+            />
+          </label>
+          <div class="inv-bulk-count">
             <span class="font-semibold mc-num">{{ selected.size }} selected</span>
             <button
               v-if="selected.size < filteredItems.length"
@@ -298,7 +311,7 @@
               Select all {{ filteredItems.length }}
             </button>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
+          <div class="inv-bulk-actions">
             <button type="button" class="mc-btn mc-btn-sm mc-btn-primary" :disabled="bulkBusy" @click="bulkList">List</button>
             <button type="button" class="mc-btn mc-btn-sm" @click="printSelected">Labels</button>
             <button type="button" class="mc-btn mc-btn-sm" :disabled="bulkBusy" @click="bulkMarkSold">Mark sold</button>
@@ -762,14 +775,57 @@
   border-color: var(--ink-3);
   color: var(--ink);
 }
+/* Bulk bar columns copy the list below. Phone rows: a 40px checkbox cell,
+   8px gap, 44px photo, 8px gap, so names start 100px in. Desktop table:
+   checkbox column 36px (12px left padding), photo column 48px, then the
+   Card cell's 8px padding, so "Card" starts 92px in. */
 .inv-bulk {
+  --inv-lead: 100px;
+  --inv-check-inset: 12.5px;
+  display: grid;
+  grid-template-columns: var(--inv-lead) minmax(0, 1fr);
+  align-items: center;
+  row-gap: 6px;
+  padding: 8px 10px 8px 0;
+  background: var(--surface-2);
+}
+.inv-bulk-lead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  align-self: stretch;
+  padding-left: var(--inv-check-inset);
+  cursor: pointer;
+}
+/* Count and "Select all" share one size so their baselines line up. */
+.inv-bulk-count {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.inv-bulk-count .mc-btn {
+  font-size: 13px;
+}
+/* Phone: actions wrap onto their own row, starting under the checkbox. */
+.inv-bulk-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  padding: 8px 10px 8px 14px;
-  background: var(--surface-2);
+  gap: 6px;
+  padding-left: var(--inv-check-inset);
+}
+@media (min-width: 640px) {
+  .inv-bulk {
+    --inv-lead: 92px;
+    --inv-check-inset: 12px;
+    grid-template-columns: var(--inv-lead) minmax(0, 1fr) auto;
+  }
+  .inv-bulk-actions {
+    grid-column: auto;
+    padding-left: 0;
+  }
 }
 .inv-list > li + li {
   border-top: 1px solid var(--line);
