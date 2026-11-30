@@ -6,7 +6,12 @@
 // (known tables and functions, bounded pages, bounded id lists, no history in
 // a browse, looks like our own page) and then forwarded with the service key,
 // which never leaves the server. Netlify rate-limits /api/dex/* per IP before
-// a request reaches this function (netlify/edge-functions/rate-limit-dex.ts).
+// a request reaches this function (netlify/edge-functions/dex-proxy.ts).
+//
+// On Netlify that edge function now answers Dex calls itself, near the visitor
+// (server functions run in Ohio, Supabase is in Singapore). This route is the
+// fallback for local dev and for a site whose Supabase variables the edge
+// cannot see. Keep the two in step.
 //
 //   GET  /api/dex/rest/v1/<table>?select=…   table reads
 //   HEAD /api/dex/rest/v1/<table>?select=…   count-only reads
