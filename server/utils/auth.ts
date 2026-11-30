@@ -20,10 +20,25 @@ export const requireUser = async (event: H3Event): Promise<AuthedUser> => {
   if (!token) {
     throw createError({ statusCode: 401, message: "Sign in required" });
   }
+  // A missing or broken service account is a server problem, not the user's
+  // session: report it as 503 and log why, instead of telling a signed-in
+  // user their session expired.
+  let adminAuth: ReturnType<typeof getAdminAuth>;
   try {
-    const decoded = await getAdminAuth().verifyIdToken(token);
+    adminAuth = getAdminAuth();
+  } catch (err) {
+    console.error("[auth] Firebase Admin init failed:", (err as Error)?.message || err);
+    throw createError({
+      statusCode: 503,
+      message: "Sign-in check is unavailable on the server right now",
+    });
+  }
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
     return { uid: decoded.uid, email: decoded.email, name: decoded.name };
-  } catch {
+  } catch (err) {
+    const code = (err as { code?: string })?.code || "";
+    console.warn("[auth] verifyIdToken failed:", code || (err as Error)?.message || err);
     throw createError({ statusCode: 401, message: "Invalid or expired session" });
   }
 };
