@@ -7,7 +7,7 @@
   <div class="container mx-auto px-4 py-8 max-w-3xl">
     <h1 class="text-xl font-bold text-ink dark:text-white">Loading logo</h1>
     <p class="mt-1 text-sm text-ink-muted dark:text-ink-soft">
-      TcgoLoader, wordmark and mark variants. Turn on reduced motion to see the
+      TcgoLoader (wordmark and mark) and DexLoader. Turn on reduced motion to see the
       gentler pulse.
     </p>
 
@@ -27,6 +27,18 @@
     <div class="mt-3 flex flex-wrap items-end gap-6 rounded-2xl bg-white dark:bg-night-raised p-6">
       <div v-for="s in sizes" :key="s" class="flex flex-col items-center gap-2">
         <TcgoLoader variant="mark" :size="s" />
+        <span class="text-xs text-ink-muted dark:text-ink-soft">{{ s }}</span>
+      </div>
+    </div>
+
+    <h2 class="mt-8 text-sm font-semibold text-ink dark:text-white">Dex</h2>
+    <section class="mt-3 rounded-2xl bg-white dark:bg-night-raised p-8 flex items-center justify-center gap-10 min-h-[200px]">
+      <DexLoader size="xl" />
+      <DexLoader size="xl" tile />
+    </section>
+    <div class="mt-3 flex flex-wrap items-end gap-6 rounded-2xl bg-white dark:bg-night-raised p-6">
+      <div v-for="s in sizes" :key="s" class="flex flex-col items-center gap-2">
+        <DexLoader :size="s" />
         <span class="text-xs text-ink-muted dark:text-ink-soft">{{ s }}</span>
       </div>
     </div>
