@@ -45,155 +45,22 @@
       </nav>
 
       <div class="grid md:grid-cols-2 gap-6 md:gap-10 md:items-start">
-        <!-- ── Gallery ─────────────────────────────────────────────── -->
-        <section aria-label="Photos" class="w-full max-w-[18rem] mx-auto md:max-w-none md:sticky md:top-24 lg:top-[8.75rem]">
-          <div
-            class="relative aspect-[3.55/5] rounded-2xl overflow-hidden"
-            tabindex="0"
-            role="region"
-            aria-roledescription="carousel"
-            :aria-label="`Photo ${activeImageIndex + 1} of ${allImages.length || 1}`"
-            @keydown.left.prevent="prevImage"
-            @keydown.right.prevent="nextImage"
-          >
-            <div
-              ref="scrollContainer"
-              class="absolute inset-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory rounded-2xl"
-              style="scrollbar-width: none; -ms-overflow-style: none;"
-              @scroll.passive="onImageScroll"
-            >
-              <div v-if="allImages.length === 0" class="w-full h-full shrink-0 snap-start">
-                <CardImage src="" :alt="auction.cardName" />
-              </div>
-              <div
-                v-for="(img, i) in allImages"
-                :key="i"
-                class="w-full h-full shrink-0 snap-start flex items-center justify-center"
-              >
-                <img
-                  :src="cdnUrl(img, 900)"
-                  :alt="`${auction.cardName}, photo ${i + 1}`"
-                  :loading="i === 0 ? 'eager' : 'lazy'"
-                  class="w-full h-full object-contain cursor-zoom-in"
-                  @click="openLightbox(allImages, i)"
-                />
-              </div>
-            </div>
-
-            <template v-if="allImages.length > 1">
-              <button
-                v-if="activeImageIndex > 0"
-                type="button"
-                @click="prevImage"
-                aria-label="Previous photo"
-                class="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-ink shadow-card hover:bg-white flex items-center justify-center transition-colors z-10"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
-              </button>
-              <button
-                v-if="activeImageIndex < allImages.length - 1"
-                type="button"
-                @click="nextImage"
-                aria-label="Next photo"
-                class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-ink shadow-card hover:bg-white flex items-center justify-center transition-colors z-10"
-              >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
-              </button>
-              <span
-                class="absolute bottom-2 right-2 bg-black/70 text-white text-xs font-semibold tabular-nums px-2 py-0.5 rounded-full z-10"
-                aria-hidden="true"
-              >
-                {{ activeImageIndex + 1 }}/{{ allImages.length }}
-              </span>
-            </template>
-
-            <div
-              v-if="isEnded"
-              class="absolute inset-0 bg-black/40 flex items-center justify-center z-10 pointer-events-none"
-            >
-              <span class="px-3 py-1 rounded-full text-sm font-semibold bg-black/70 text-white">Ended</span>
-            </div>
-          </div>
-
-          <!-- Thumbnails -->
-          <div v-if="allImages.length > 1" class="flex gap-2 mt-3 overflow-x-auto pb-1">
-            <button
-              v-for="(img, i) in allImages"
-              :key="i"
-              type="button"
-              @click="scrollToImage(i)"
-              :aria-label="`Show photo ${i + 1}`"
-              :aria-current="activeImageIndex === i ? 'true' : undefined"
-              class="w-14 h-[4.75rem] shrink-0 rounded-lg overflow-hidden ring-2 transition"
-              :class="activeImageIndex === i ? 'ring-pokemon-red' : 'ring-transparent opacity-70 hover:opacity-100'"
-            >
-              <img :src="cdnUrl(img, 160)" alt="" class="w-full h-full object-cover" />
-            </button>
-          </div>
-        </section>
+        <ListingGallery
+          :images="allImages"
+          :alt="auction.cardName"
+          :overlay="isEnded ? 'Ended' : null"
+        />
 
         <!-- ── Details ─────────────────────────────────────────────── -->
         <div class="min-w-0">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-ink dark:text-white">
-                {{ auction.title }}
-              </h1>
-              <p v-if="auction.cardSet" class="mt-1 text-sm font-medium text-ink-muted dark:text-zinc-400">{{ auction.cardSet }}</p>
-            </div>
-            <div class="flex items-center gap-0.5 shrink-0 -mr-1.5 text-ink-muted dark:text-zinc-400">
-              <button
-                type="button"
-                @click="handleShare"
-                :aria-label="copied ? 'Link copied' : 'Share auction'"
-                class="relative w-9 h-9 rounded-full flex items-center justify-center hover:text-ink dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
-              >
-                <svg v-if="!copied" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                </svg>
-                <svg v-else class="w-[18px] h-[18px] text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                <span v-if="copied" role="status" class="absolute -bottom-5 left-1/2 -translate-x-1/2 text-2xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap pointer-events-none">
-                  Copied!
-                </span>
-              </button>
-              <FavouriteButton :item-id="auction.id" item-type="auction" size="md" />
-            </div>
-          </div>
-
-          <!-- Condition + quick facts -->
-          <div class="flex flex-wrap items-center gap-1.5 mt-3">
-            <span
-              v-if="auction.productType === 'Graded' && auction.grade"
-              class="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md bg-amber-400 text-amber-950 border border-amber-600"
-            >
-              <span class="">{{ gradingProviderLabel }}</span>
-              <span>{{ auction.grade }}</span>
-            </span>
-            <span
-              v-else-if="auction.productType === 'Sealed'"
-              class="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500 text-white border border-blue-700"
-            >
-              Sealed
-            </span>
-            <span
-              v-else-if="auction.condition"
-              class="text-xs font-semibold px-2 py-0.5 rounded-md bg-white text-ink border border-ink-faint dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-600"
-            >
-              {{ auction.condition }}
-            </span>
-            <span v-if="auction.language && auction.language !== 'EN'" class="text-xs font-bold px-2 py-0.5 rounded-md bg-black/85 text-white">
-              {{ auction.language }}
-            </span>
-            <span v-if="auction.isPrivate" class="text-xs font-medium px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300">
-              Private auction
-            </span>
-            <span v-if="auction.pickupAvailable" class="text-xs font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-              Pickup available
-            </span>
-          </div>
+          <ListingHeader
+            :title="auction.title"
+            :subtitle="subtitle"
+            :item-id="auction.id"
+            item-type="auction"
+            :copied="copied"
+            @share="handleShare"
+          />
 
           <!-- Current bid + clock -->
           <div class="mt-5">
@@ -201,15 +68,15 @@
               {{ isEnded ? (bids.length ? "Winning bid" : "Starting price") : bids.length ? "Current bid" : "Starting bid" }}
             </p>
             <div class="flex items-baseline gap-2.5">
-              <p class="tabular-price text-3xl font-extrabold text-ink dark:text-white">
-                <span class="text-lg font-bold text-ink-muted dark:text-zinc-400 mr-1">RM</span>{{ formatRM(auction.currentPrice) }}
+              <p class="tabular-price text-4xl font-extrabold tracking-tight text-ink dark:text-white">
+                RM&nbsp;{{ formatMoney(auction.currentPrice) }}
               </p>
               <span class="text-sm font-semibold text-ink-muted dark:text-zinc-400 tabular-nums">
                 {{ bids.length }} {{ bids.length === 1 ? "bid" : "bids" }}
               </span>
             </div>
             <p class="mt-1 text-sm text-ink-muted dark:text-zinc-400">
-              RM {{ formatRM(auction.minIncrement || 1) }} increments · + shipping
+              RM {{ formatMoney(auction.minIncrement || 1) }} increments
             </p>
             <div
               class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold tabular-nums"
@@ -273,12 +140,12 @@
 
                 <p v-if="bidMode === 'manual'" class="text-sm text-ink-muted dark:text-zinc-400">
                   Your bid will be
-                  <span class="font-semibold text-ink dark:text-white tabular-nums">RM {{ formatRM(minBidAmount) }}</span>,
+                  <span class="font-semibold text-ink dark:text-white tabular-nums">RM {{ formatMoney(minBidAmount) }}</span>,
                   the current bid plus one increment.
                 </p>
                 <div v-else class="space-y-2">
                   <label for="auto-bid-max" class="block text-sm text-ink-muted dark:text-zinc-400">
-                    Your maximum (at least RM {{ formatRM(minBidAmount) }}). We bid one increment at a time for you, up to it.
+                    Your maximum (at least RM {{ formatMoney(minBidAmount) }}). We bid one increment at a time for you, up to it.
                   </label>
                   <div class="flex items-center h-12 rounded-xl border border-black/[0.10] dark:border-white/[0.12] focus-within:border-ink dark:focus-within:border-white px-4 gap-2">
                     <span class="text-sm font-semibold text-ink-muted dark:text-zinc-400">RM</span>
@@ -319,7 +186,7 @@
               >
                 @{{ bids[0].bidder }}
               </NuxtLink>
-              <p class="text-sm text-ink-muted dark:text-zinc-400 tabular-nums">Final RM {{ formatRM(bids[0].amount) }}</p>
+              <p class="text-sm text-ink-muted dark:text-zinc-400 tabular-nums">Final RM {{ formatMoney(bids[0].amount) }}</p>
               <!-- Settlement: the winner pays via FPX, same rail as the shop -->
               <div class="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2">
                 <p v-if="settling" class="text-xs text-ink-muted dark:text-zinc-400">
@@ -379,62 +246,17 @@
             </div>
           </div>
 
-          <!-- Seller: the badge opens their profile; the icon messages them
-               with this auction ready to attach (hidden on your own). -->
-          <div class="mt-6 surface rounded-xl pl-4 pr-2 py-2 flex items-center gap-2">
-            <NuxtLink
-              :to="`/profile/${auction.sellerUid}`"
-              class="flex-1 min-w-0 flex items-center gap-3 py-1 rounded-lg transition-opacity active:opacity-60"
-            >
-              <img
-                v-if="sellerPhotoURL"
-                :src="sellerPhotoURL"
-                alt=""
-                class="w-10 h-10 rounded-full object-cover"
-              />
-              <div
-                v-else
-                class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center bg-black/[0.06] dark:bg-white/[0.08] text-ink-muted dark:text-zinc-400 text-sm font-bold"
-                aria-hidden="true"
-              >
-                {{ (auction.seller || "?").charAt(0).toUpperCase() }}
-              </div>
-              <div class="flex-1 min-w-0">
-                <p class="text-xs text-ink-muted dark:text-zinc-400">Auction by</p>
-                <p class="text-sm font-semibold text-ink dark:text-white truncate">@{{ auction.seller }}</p>
-              </div>
-              <svg class="w-4 h-4 shrink-0 text-ink-faint dark:text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-            </NuxtLink>
-            <MessageButton
-              :uid="auction.sellerUid"
-              :product-id="auction.id"
-              product-kind="auction"
-              icon-only
-            />
-          </div>
-          <SellerDisclosure :uid="auction.sellerUid" />
+          <!-- Seller strip, same as a shop listing. The chat icon stands in
+               for the shop's Chat with seller button. -->
+          <ListingSeller
+            class="mt-6"
+            :uid="auction.sellerUid"
+            :handle="auction.seller"
+            :chat-product-id="auction.id"
+            chat-product-kind="auction"
+          />
 
-          <!-- Description -->
-          <section v-if="auction.description" class="mt-8">
-            <h2 class="text-sm font-semibold text-ink dark:text-white">From the seller</h2>
-            <p class="mt-2 text-sm leading-relaxed text-ink-subtle dark:text-zinc-300 whitespace-pre-line">{{ auction.description }}</p>
-          </section>
-
-          <!-- Condition notes -->
-          <section v-if="auction.defects?.length" class="mt-8">
-            <h2 class="text-sm font-semibold text-ink dark:text-white">Condition notes</h2>
-            <ul class="mt-2 space-y-1">
-              <li
-                v-for="d in auction.defects"
-                :key="d"
-                class="flex items-start gap-2 text-sm text-ink-subtle dark:text-zinc-300"
-              >
-                <span class="mt-[7px] w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-                {{ d }}
-              </li>
-            </ul>
-          </section>
-
+          <ListingDetails :rows="details" :description="auction.description" :defects="auction.defects">
           <!-- Bid history. An ended auction with no bids already says so in
                the box above, so it gets no empty "Be the first" list. -->
           <section v-if="!isEnded || bids.length > 0" class="mt-8">
@@ -463,22 +285,13 @@
                   :class="index === 0 ? 'text-pokemon-red' : 'text-ink dark:text-white'"
                 >
                   <span v-if="bid.triggeredAntiSnipe" title="Extended the clock" aria-label="Extended the clock" class="inline-flex align-[-2px] mr-0.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></svg></span>
-                  RM {{ formatRM(bid.amount) }}
+                  RM {{ formatMoney(bid.amount) }}
                 </p>
               </li>
             </ul>
           </section>
 
-          <!-- Card details -->
-          <section v-if="details.length" class="mt-8">
-            <h2 class="text-sm font-semibold text-ink dark:text-white">Card details</h2>
-            <dl class="mt-2 divide-y divide-black/[0.06] dark:divide-white/[0.06] text-sm">
-              <div v-for="row in details" :key="row.label" class="flex justify-between gap-4 py-2">
-                <dt class="text-ink-muted dark:text-zinc-400">{{ row.label }}</dt>
-                <dd class="text-right font-medium text-ink dark:text-white">{{ row.value }}</dd>
-              </div>
-            </dl>
-          </section>
+          </ListingDetails>
 
           <ReportListingButton
             listing-kind="auction"
@@ -511,7 +324,7 @@
                 {{ isEnded ? (winnerPaid ? "You won · paid" : "You won") : `Ends in ${timeLeft}` }}
               </p>
               <p class="tabular-price font-extrabold text-ink dark:text-white">
-              RM {{ formatRM(auction.currentPrice) }}
+              RM {{ formatMoney(auction.currentPrice) }}
               <span class="ml-1 text-xs font-semibold text-ink-muted dark:text-zinc-400 tabular-nums">{{ bids.length }} {{ bids.length === 1 ? "bid" : "bids" }}</span>
             </p>
             </div>
@@ -609,10 +422,10 @@
 </template>
 
 <script setup lang="ts">
-import { formatRM } from "~/shared/format-money";
+import { formatMoney, formatRM } from "~/shared/format-money";
+import { listingDetailRows, listingSubtitle } from "~/shared/listing-details";
 import { AUCTION_PAYMENT_WINDOW_HOURS } from "~/shared/auctions";
 import { readyToBuy } from "~/shared/onboarding";
-import { cdnUrl } from "~/composables/useStorage";
 
 const route = useRoute();
 const auctionId = route.params.id as string;
@@ -629,34 +442,12 @@ const {user} = useAuth();
 const { goToLogin } = useSignInGate();
 const { profile: myProfile } = useMyProfile();
 
-// Image gallery
-const activeImageIndex = ref(0);
-const scrollContainer = ref<HTMLElement | null>(null);
-
-const { openLightbox } = useLightbox();
-
 const allImages = computed(() => {
   if (!auction.value) return [];
   if (auction.value.imageUrls && auction.value.imageUrls.length > 0)
     return auction.value.imageUrls;
   return auction.value.imageUrl ? [auction.value.imageUrl] : [];
 });
-
-const scrollToImage = (index: number) => {
-  activeImageIndex.value = index;
-  nextTick(() => {
-    if (!scrollContainer.value) return;
-    scrollContainer.value.scrollTo({ left: index * scrollContainer.value.offsetWidth, behavior: "smooth" });
-  });
-};
-
-const onImageScroll = () => {
-  if (!scrollContainer.value) return;
-  activeImageIndex.value = Math.round(scrollContainer.value.scrollLeft / scrollContainer.value.offsetWidth);
-};
-
-const prevImage = () => scrollToImage(Math.max(0, activeImageIndex.value - 1));
-const nextImage = () => scrollToImage(Math.min(allImages.value.length - 1, activeImageIndex.value + 1));
 
 const isSeller = computed(
   () =>
@@ -908,15 +699,12 @@ const placeAutoBid = async () => {
 
 const formatTime = (timestamp: number) => new Date(timestamp).toLocaleString();
 
-const formatRM = (n: number) =>
-  n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
 const goBackToAuctions = useGoBack("/auctions");
 
 const bidButtonLabel = computed(() => {
   if (bidding.value) return bidMode.value === "manual" ? "Placing bid…" : "Setting auto bid…";
   return bidMode.value === "manual"
-    ? `Bid RM ${formatRM(minBidAmount.value)}`
+    ? `Bid ${formatRM(minBidAmount.value)}`
     : "Set auto bid";
 });
 
@@ -931,40 +719,16 @@ const showActionBar = computed(() => {
   return !isSeller.value;
 });
 
-const gradingProviderLabel = computed(() => {
-  const a = auction.value;
-  if (!a) return "";
-  return a.gradingProvider === "Others"
-    ? a.customGradingProvider || "Graded"
-    : a.gradingProvider;
-});
-
-// Spec sheet, same rows as a shop listing: only what the seller filled in.
+// "Set · number" under the title and the spec table, shared with shop
+// listings (shared/listing-details.ts), plus the auction's own rows.
+const subtitle = computed(() => (auction.value ? listingSubtitle(auction.value) : ""));
 const details = computed(() => {
   const a = auction.value;
   if (!a) return [];
-  const rows: { label: string; value: string }[] = [];
-  const add = (label: string, value?: string | number | null) => {
-    if (value !== undefined && value !== null && String(value).trim())
-      rows.push({ label, value: String(value) });
-  };
-  add("Card", a.cardName !== a.title ? a.cardName : "");
-  add("Set", a.cardSet);
-  add("Card number", a.cardNumber);
-  add("Rarity", a.rarity);
-  add("Variant", a.variant);
-  add("Edition", a.edition);
-  add("Language", a.language || "EN");
-  if (a.productType === "Graded") {
-    add("Grade", `${gradingProviderLabel.value} ${a.grade}`.trim());
-    add("Cert number", a.certNumber);
-  } else if (a.productType === "Sealed") {
-    add("Type", "Sealed product");
-  } else {
-    add("Condition", a.condition);
-  }
-  add("Illustrator", a.artist);
-  add("Starting price", `RM ${formatRM(a.startingPrice)}`);
+  const rows = listingDetailRows(a);
+  if (a.cardName && a.cardName !== a.title) rows.unshift({ label: "Card", value: a.cardName });
+  if (a.isPrivate) rows.push({ label: "Access", value: "Private auction" });
+  rows.push({ label: "Starting price", value: formatRM(a.startingPrice) });
   return rows;
 });
 
@@ -984,21 +748,5 @@ const handleShare = async () => {
     setTimeout(() => (copied.value = false), 2000);
   }
 };
-
-// Seller avatar for the badge.
-const { firestore } = useFirebase();
-const sellerPhotoURL = ref("");
-watch(
-  () => auction.value?.sellerUid,
-  async (uid) => {
-    if (!uid) return;
-    try {
-      const { doc, getDoc } = await import("firebase/firestore");
-      const userDoc = await getDoc(doc(firestore!, "users", uid));
-      if (userDoc.exists()) sellerPhotoURL.value = (userDoc.data().photoURL || "") as string;
-    } catch {}
-  },
-  { immediate: true },
-);
 
 </script>

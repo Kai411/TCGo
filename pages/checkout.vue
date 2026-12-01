@@ -99,7 +99,7 @@
             </div>
             <div class="flex justify-between text-gray-600 dark:text-zinc-300">
               <span>
-                <template v-if="joinsFor(group.sellerUid)">Combine</template
+                <template v-if="joinsFor(group.sellerUid)">Combine (consolidation fee)</template
                 ><template v-else>Shipping</template
                 ><template v-if="quoteFor(group.sellerUid)?.courier && !joinsFor(group.sellerUid)">
                   · {{ quoteFor(group.sellerUid)!.courier }}</template>
@@ -127,9 +127,7 @@
               <svg class="w-3.5 h-3.5 shrink-0 mt-px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Ships with your existing order from {{ group.sellerName }}, so
-              you pay {{ formatRM(groupShipping(group)) }} instead of full
-              postage. Everything arrives in one parcel.
+              Ships in one parcel with your earlier order from {{ group.sellerName }}.
             </p>
             <p v-if="quoteError(group.sellerUid)" class="text-micro text-amber-600 dark:text-amber-400">
               {{ quoteError(group.sellerUid) }}
@@ -182,9 +180,8 @@
             {{ checkoutLabel }}
           </button>
           <p class="text-xs text-gray-500 dark:text-zinc-400 text-center mt-2">
-            You'll pay each seller securely online (FPX) after placing the order.
-            Your payment is held until the card arrives
-            (<NuxtLink to="/refund-policy" class="underline hover:text-ink dark:hover:text-white">Buyer Protection</NuxtLink>).
+            Payments made are subject to Buyer &amp; Seller Protection.
+            <NuxtLink to="/terms" class="underline hover:text-ink dark:hover:text-white">Terms of Use</NuxtLink>
           </p>
         </div>
       </div>

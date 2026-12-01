@@ -75,6 +75,14 @@ useHead({ title: "Terms of Use · TCGo" });
         checkout shows the item price, shipping and any other charge before you
         pay.
       </li>
+      <li>
+        If you order again from the same seller, to the same address, while
+        your earlier paid order from them has not been booked for shipping yet,
+        the new order is combined into the same parcel. Instead of shipping,
+        you pay a consolidation fee of {{ N.consolidationFee }} for that order,
+        to cover the heavier parcel. Checkout shows this fee before you pay.
+        Auction wins always ship on their own.
+      </li>
       <li>You can cancel an order in the cases set out in section 5.</li>
       <li>
         If you win an auction, you must pay within {{ N.auctionPayHours }}

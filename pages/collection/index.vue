@@ -56,14 +56,38 @@
             <path d="m21 21-4.3-4.3" />
           </svg>
           <input
+            ref="searchInputEl"
             v-model="searchInput"
             type="search"
             enterkeyhint="search"
             placeholder="Search cards"
             aria-label='Search cards to add, e.g. "pikachu 151"'
-            class="w-full h-10 pl-9 pr-3 rounded-full border-0 bg-black/[0.05] dark:bg-white/[0.08] text-sm text-ink dark:text-white collection-search placeholder:text-ink-soft dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-ink/10 dark:focus:ring-white/15 [&::-webkit-search-cancel-button]:appearance-none"
+            class="w-full h-10 pl-9 rounded-full border-0 bg-black/[0.05] dark:bg-white/[0.08] text-sm text-ink dark:text-white collection-search placeholder:text-ink-soft dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-ink/10 dark:focus:ring-white/15 [&::-webkit-search-cancel-button]:appearance-none"
+            :class="searchInput ? 'pr-10' : 'pr-3'"
             @keydown.enter.prevent="runSearch()"
           />
+          <!-- Clear. A 44px target over a 16px mark; mousedown is cancelled so
+               the input keeps focus (and the phone keyboard stays up). -->
+          <button
+            v-if="searchInput"
+            type="button"
+            class="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 grid place-items-center rounded-full text-ink-soft hover:text-ink dark:text-zinc-500 dark:hover:text-white"
+            aria-label="Clear search"
+            @mousedown.prevent
+            @click="clearQuery"
+          >
+            <svg
+              class="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
         <!-- Price sort: one button, three states. -->
@@ -464,7 +488,7 @@
             </span>
             <button
               type="button"
-              @click="clearSearch"
+              @click="backToDex"
               class="text-xs font-semibold text-pokemon-red hover:underline"
             >
               Back to Dex
@@ -1130,6 +1154,30 @@ onBeforeUnmount(() => observer?.disconnect());
 const applyFilters = () => {
   filtersOpen.value = false;
   if (hasRunSearch.value || searchInput.value.trim()) runSearch();
+};
+
+// The search bar's ×: empty the box and stay in it. With no filters set the
+// searchInput watcher takes the page back to the Dex; with filters set the
+// filters alone are still a search, so rerun it without the text.
+const searchInputEl = ref<HTMLInputElement | null>(null);
+const clearQuery = () => {
+  searchInput.value = "";
+  searchInputEl.value?.focus();
+  if (hasRunSearch.value && (setFilter.value || rarityFilter.value)) {
+    runSearch({ typing: true });
+  }
+};
+
+// "Back to Dex" starts over: no text, no filters, default sort and language,
+// so the grid opens as it does on a first visit.
+const backToDex = () => {
+  setFilter.value = "";
+  rarityFilter.value = "";
+  languageFilter.value = "ALL";
+  baseSort.value = "newest";
+  priceSort.value = null;
+  filtersOpen.value = false;
+  clearSearch();
 };
 
 const resetFilters = () => {
