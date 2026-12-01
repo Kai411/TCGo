@@ -208,6 +208,9 @@ export default defineNuxtConfig({
         { name: "twitter:image", content: "/og.webp" },
 
         // Mobile / iOS
+        // Chrome warns that the Apple-only tag is deprecated and wants the
+        // standard one. Keep both: older iPhones still read the Apple tag.
+        { name: "mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-status-bar-style", content: "default" },
         { name: "apple-mobile-web-app-title", content: "TCGo" },
