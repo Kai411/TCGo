@@ -171,7 +171,7 @@
                     <div class="px-3 py-2">
                       <p class="text-sm font-semibold text-ink dark:text-white truncate">{{ card.cardName }}</p>
                       <p v-if="card.cardSet" class="text-xs text-ink-muted dark:text-zinc-400 truncate">{{ card.cardSet }}</p>
-                      <p class="mt-1 tabular-price text-sm font-bold text-ink dark:text-white">RM {{ card.price.toFixed(2) }}</p>
+                      <p class="mt-1 tabular-price text-sm font-bold text-ink dark:text-white">{{ formatRM(card.price) }}</p>
                     </div>
                   </NuxtLink>
                 </div>
@@ -207,7 +207,7 @@
                     <div class="px-3 py-2">
                       <p class="text-sm font-semibold text-ink dark:text-white truncate">{{ a.cardName }}</p>
                       <p v-if="a.cardSet" class="text-xs text-ink-muted dark:text-zinc-400 truncate">{{ a.cardSet }}</p>
-                      <p class="mt-1 tabular-price text-sm font-bold text-ink dark:text-white">RM {{ a.currentPrice.toFixed(2) }}</p>
+                      <p class="mt-1 tabular-price text-sm font-bold text-ink dark:text-white">{{ formatRM(a.currentPrice) }}</p>
                     </div>
                   </NuxtLink>
                 </div>
@@ -222,6 +222,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatRM } from "~/shared/format-money";
 import { cdnUrl } from "~/composables/useStorage";
 import type { Card } from "~/composables/useCards";
 import type { Auction } from "~/composables/useAuctions";

@@ -119,7 +119,7 @@
             {{ picked.setName }}<span v-if="picked.number"> · {{ picked.number }}</span>
           </p>
           <p v-if="picked.price" class="text-xs text-ink-soft dark:text-zinc-500 mt-0.5 tabular-price">
-            Range RM {{ picked.price.low.toFixed(2) }}–{{ picked.price.high.toFixed(2) }}
+            Range {{ formatRM(picked.price.low) }}–{{ formatMoney(picked.price.high) }}
             <span class="opacity-70">({{ picked.price.subtype }})</span>
           </p>
         </div>
@@ -138,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatMoney, formatRM } from "~/shared/format-money";
 import type { CatalogMatch, PriceTrend } from "~/composables/useCardCatalog";
 import { parseSearchQuery } from "~/shared/search-query";
 
