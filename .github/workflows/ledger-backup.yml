@@ -1,0 +1,111 @@
+name: Ledger backup
+
+# Every night at 03:00 Malaysia time:
+#   1. (optional) brings the books up to date with Firestore by calling the
+#      site's /api/mc/ledger/sync, when the repository variable SITE_URL and the
+#      secret CRON_SECRET (same value as Netlify's NUXT_CRON_SECRET) are set;
+#   2. dumps the whole ledger database (Turso) to SQL, gzips it and encrypts it
+#      with the secret LEDGER_BACKUP_PASSPHRASE (AES-256, openssl);
+#   3. keeps it as a workflow artifact for 90 days, and on the 1st of each
+#      month also as an asset of the release "ledger-backups-YYYY", which GitHub
+#      keeps until it is deleted (the 7-year record);
+#   4. checks the books balance. If they don't, the run fails and GitHub emails
+#      you. The backup is still saved first.
+#
+# Restore: scripts/ledger-restore.mjs (instructions at its top).
+# Needs the GitHub environment ledger-production with TURSO_DATABASE_URL,
+# TURSO_AUTH_TOKEN and LEDGER_BACKUP_PASSPHRASE.
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ledger-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: ledger-production
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      LEDGER_BACKUP_PASSPHRASE: ${{ secrets.LEDGER_BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check secrets are set
+        run: |
+          missing=""
+          [ -n "$TURSO_DATABASE_URL" ] || missing="$missing TURSO_DATABASE_URL"
+          [ -n "$TURSO_AUTH_TOKEN" ] || missing="$missing TURSO_AUTH_TOKEN"
+          if [ "${#LEDGER_BACKUP_PASSPHRASE}" -lt 20 ]; then missing="$missing LEDGER_BACKUP_PASSPHRASE(at least 20 characters)"; fi
+          if [ -n "$missing" ]; then echo "::error::Missing in environment ledger-production:$missing"; exit 1; fi
+
+      - name: Update the books from Firestore
+        if: vars.SITE_URL != ''
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::warning::CRON_SECRET not set, skipping the books sync"; exit 0; fi
+          code=$(curl -sS -o sync.json -w '%{http_code}' -X POST -H "x-cron-key: $CRON_SECRET" "$SITE_URL/api/mc/ledger/sync?days=60" || echo 000)
+          echo "Sync answered $code"; head -c 2000 sync.json || true; echo
+          if [ "$code" != "200" ]; then echo "::warning::The books sync answered $code. The backup goes ahead."; fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Dump the ledger
+        id: dump
+        run: |
+          set +e
+          node --experimental-strip-types scripts/ledger-backup.mjs --out ledger.sql
+          echo "books=$?" >> "$GITHUB_OUTPUT"
+          test -s ledger.sql
+
+      - name: Encrypt
+        id: enc
+        run: |
+          name="ledger-$(TZ=Asia/Kuala_Lumpur date +%F).sql.gz.enc"
+          gzip -9 -c ledger.sql | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:LEDGER_BACKUP_PASSPHRASE -out "$name"
+          shred -u ledger.sql
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          ls -l "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.enc.outputs.name }}
+          path: ${{ steps.enc.outputs.name }}
+          retention-days: 90
+
+      - name: Keep the monthly copy
+        if: steps.enc.outputs.name != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.enc.outputs.name }}
+        run: |
+          day=$(TZ=Asia/Kuala_Lumpur date +%d)
+          # A manual run also keeps a copy, so the first one after setup proves the release works.
+          if [ "$day" != "01" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then echo "Not the 1st, no monthly copy."; exit 0; fi
+          tag="ledger-backups-$(TZ=Asia/Kuala_Lumpur date +%Y)"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Ledger backups $(TZ=Asia/Kuala_Lumpur date +%Y)" \
+            --notes "Encrypted monthly backups of the order and payout ledger (Turso). Keep for 7 years. Restore: scripts/ledger-restore.mjs." \
+            --prerelease --latest=false
+          gh release upload "$tag" "$NAME" --clobber
+
+      - name: Books check
+        run: |
+          if [ "${{ steps.dump.outputs.books }}" != "0" ]; then
+            echo "::error::The books don't balance. See the 'Dump the ledger' step for the problems."
+            exit 1
+          fi
+          echo "The books balance."

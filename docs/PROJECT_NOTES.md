@@ -15,7 +15,7 @@ A Pokémon TCG marketplace for Malaysia: fixed-price listings (Shop), auctions, 
 | Main backend | Firebase Auth and Firestore |
 | Card prices | Supabase (`cards_catalog`, `card_prices`) |
 | Marketplace payments | Billplz (FPX) |
-| Order and payout ledger | Turso Free (libSQL), `server/ledger`. Stage 1 shadows Billplz payments beside Firestore; stage 2 prices every order on the server and holds its cards in Turso before the Billplz bill. See `server/ledger/README.md` |
+| Order and payout ledger | Turso Free (libSQL), `server/ledger`. Stage 1 shadows Billplz payments beside Firestore; stage 2 prices every order on the server and holds its cards in Turso before the Billplz bill. The books (migration 0002) post releases, payouts, refunds and Billplz fees from Firestore, number receipts, and give reports, CSV exports and a Billplz statement check (Mint Condition > Books). Nightly encrypted backup and books check: `.github/workflows/ledger-backup.yml`. See `server/ledger/README.md` |
 | Pro membership | Stripe (subscriptions only, not marketplace payments) |
 | Email | Mailtrap (sign-up codes, admin test email). Password reset uses Firebase's own reset link |
 | Seller ID check | Didit |
