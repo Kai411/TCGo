@@ -213,9 +213,10 @@ useHead({ title: "Privacy Policy · TCGo" });
 
     <h2>11. Contact</h2>
     <p>
-      {{ OPERATOR.legalName }}, {{ OPERATOR.address }}.<br />
+      {{ OPERATOR.legalName }}, SSM {{ OPERATOR.registrationNo }}.<br />
       Privacy requests: {{ OPERATOR.privacyEmail }}. Other questions:
-      {{ OPERATOR.supportEmail }}.
+      {{ OPERATOR.supportEmail }} or
+      <NuxtLink :to="OPERATOR.contactForm">send us an enquiry</NuxtLink>.
     </p>
     <p>
       If you're not satisfied with our answer, you can complain to the
