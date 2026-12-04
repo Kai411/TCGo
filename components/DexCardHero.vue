@@ -107,6 +107,12 @@
           Price unavailable
         </p>
         <p
+          v-if="headlinePrice !== null && lastUpdatedLabel"
+          class="mt-1 whitespace-nowrap text-2xs font-medium text-ink-soft dark:text-zinc-500 lg:text-xs"
+        >
+          Last updated {{ lastUpdatedLabel }}
+        </p>
+        <p
           v-if="trend && trend.changePct !== null && trend.points.length >= 2"
           class="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold tabular-price lg:mt-2 lg:text-sm"
           :class="
@@ -125,7 +131,7 @@
     <!-- No TCGPlayer price: the figure above is the second source, and it
          says so. -->
     <p
-      v-if="!card.price && secondary"
+      v-if="usesSecondary && secondary"
       class="mt-2 text-xs text-ink-soft dark:text-zinc-500"
     >
       Second source · {{ secondary.currency }} converted. No recent sales where
@@ -333,6 +339,8 @@ const SHOW_LINKS_ROW = false;
 const props = defineProps<{
   card: CatalogMatch;
   secondary: { market: number; currency: string } | null;
+  /** Newest real point on the chart (MYR), the headline when there is one. */
+  latest?: { market: number; date: string } | null;
   trend: PriceTrend | null;
   rangeLabel: string;
   confidence: Confidence;
@@ -379,9 +387,30 @@ watch(
 );
 
 // Price rule: TCGPlayer when it has one, the second source only when not.
-const headlinePrice = computed(
-  () => props.card.price?.market ?? props.secondary?.market ?? null,
+// The TCGPlayer figure is the newest point on the chart, so the headline and
+// chart always agree (kai 2026-12-04); today's price block only when there is
+// no history at all.
+const tcgPrice = computed(
+  () => props.latest?.market ?? props.card.price?.market ?? null,
 );
+const headlinePrice = computed(
+  () => tcgPrice.value ?? props.secondary?.market ?? null,
+);
+const usesSecondary = computed(
+  () => tcgPrice.value === null && props.secondary != null,
+);
+// Shown when TCGPlayer stopped publishing and the chart carries the last
+// price forward: the date that price is from.
+const lastUpdatedLabel = computed(() => {
+  const date = props.latest?.date;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!date || date >= today) return "";
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-MY", {
+    day: "numeric",
+    month: "short",
+    ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}),
+  });
+});
 
 const formatMyr = (value: number) =>
   value.toLocaleString("en-MY", {

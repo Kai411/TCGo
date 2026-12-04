@@ -68,3 +68,21 @@ export const expandHistory = (
   }
   return out;
 };
+
+/**
+ * When the newest point is older than `today` (TCGPlayer stopped publishing a
+ * market price, so the series ends at a null marker), adds one point at today
+ * with the last price. The chart draws that stretch dashed: no change since
+ * `carriedFrom`, not a new price (kai 2026-12-04). Nothing is stored; this is
+ * for display only. `carriedFrom` is null when the series is already current.
+ */
+export const carryToToday = <P extends { date: string; market: number }>(
+  points: P[],
+  today: string = isoDay(Date.now()),
+): { points: P[]; carriedFrom: string | null } => {
+  const last = points[points.length - 1];
+  if (!last || !DATE_RE.test(today) || last.date >= today) {
+    return { points, carriedFrom: null };
+  }
+  return { points: [...points, { ...last, date: today }], carriedFrom: last.date };
+};

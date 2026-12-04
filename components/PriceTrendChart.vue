@@ -92,6 +92,18 @@
             stroke-linejoin="round"
             vector-effect="non-scaling-stroke"
           />
+          <!-- No update since carriedFrom: the last price held to today. -->
+          <path
+            v-if="carriedPath"
+            :d="carriedPath"
+            fill="none"
+            :stroke="strokeColor"
+            stroke-width="2"
+            stroke-dasharray="4 4"
+            stroke-linecap="round"
+            opacity="0.6"
+            vector-effect="non-scaling-stroke"
+          />
 
           <!-- Crosshair -->
           <line
@@ -142,6 +154,12 @@
           >
             RM {{ fmt(trend.points[active]!.market) }}
           </p>
+          <p
+            v-if="isCarried(active)"
+            class="text-2xs text-white/70 dark:text-ink-muted"
+          >
+            No update since {{ carriedLabel }}
+          </p>
         </div>
       </div>
 
@@ -172,6 +190,12 @@ const props = withDefaults(
     emptyText?: string;
     /** Extra classes for the headline row, e.g. to hide it on phones. */
     headerClass?: string;
+    /**
+     * Date of the last real point when the series was carried forward to
+     * today (carryToToday in shared/price-history.ts); points after it are
+     * drawn dashed.
+     */
+    carriedFrom?: string | null;
   }>(),
   {
     loading: false,
@@ -227,10 +251,36 @@ const xAt = (i: number) => {
 };
 const yAt = (i: number) => scaleY(props.trend!.points[i]!.market);
 
+const isCarried = (i: number) =>
+  !!props.carriedFrom && (props.trend?.points[i]?.date ?? "") > props.carriedFrom;
+
+/** Index of the last real point; everything after it is carried forward. */
+const lastRealIndex = computed(() => {
+  const points = props.trend?.points ?? [];
+  let i = points.length - 1;
+  while (i > 0 && isCarried(i)) i--;
+  return i;
+});
+
+const carriedPath = computed(() => {
+  const t = props.trend;
+  if (!t || lastRealIndex.value >= t.points.length - 1) return "";
+  return t.points
+    .slice(lastRealIndex.value)
+    .map(
+      (p, k) =>
+        `${k === 0 ? "M" : "L"}${xAt(lastRealIndex.value + k).toFixed(2)},${scaleY(p.market).toFixed(2)}`,
+    )
+    .join(" ");
+});
+
+const carriedLabel = computed(() => labelAt(lastRealIndex.value));
+
 const linePath = computed(() => {
   const t = props.trend;
   if (!t || t.points.length < 2) return "";
   return t.points
+    .slice(0, lastRealIndex.value + 1)
     .map(
       (p, i) =>
         `${i === 0 ? "M" : "L"}${xAt(i).toFixed(2)},${scaleY(p.market).toFixed(2)}`,
@@ -238,9 +288,15 @@ const linePath = computed(() => {
     .join(" ");
 });
 
-const areaPath = computed(() =>
-  linePath.value ? `${linePath.value} L${W},${H} L0,${H} Z` : "",
-);
+// The fill runs under the carried-forward stretch too.
+const areaPath = computed(() => {
+  const t = props.trend;
+  if (!t || t.points.length < 2) return "";
+  const full = t.points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(2)},${scaleY(p.market).toFixed(2)}`)
+    .join(" ");
+  return `${full} L${W},${H} L0,${H} Z`;
+});
 
 // ── Hover / touch ────────────────────────────────────────────────────
 const plot = ref<HTMLElement>();
