@@ -82,10 +82,11 @@ const numKey = (v) => {
   return head.replace(/^0+/, "").toLowerCase();
 };
 
-// A TCGPlayer price exists when any sub-type block has market or mid, the
-// same test the app uses (pickPrice in composables/useCardCatalog.ts).
+// A TCGPlayer price exists when any sub-type block has a market price, the
+// same test the app uses (pickUsdPrice in shared/price-pick.ts). A mid price
+// alone does not count, so those cards get a backup price too.
 const hasTcgPrice = (prices) =>
-  Object.values(prices ?? {}).some((b) => b && (b.market != null || b.mid != null));
+  Object.values(prices ?? {}).some((b) => b && b.market != null);
 
 async function loadUnpricedJapanese() {
   const cards = [];
