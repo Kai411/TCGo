@@ -36,13 +36,13 @@ import { JOIN_FEE_MYR } from "~/shared/order-joining";
 export const LEGAL_VERSION = "2026-10-07";
 export const LEGAL_EFFECTIVE_DATE = "7 October 2026";
 
-// ── Who we are (placeholders) ─────────────────────────────────────────
+// ── Who we are ─────────────────────────────────────────
 export const OPERATOR = {
   /** Name exactly as registered with SSM. */
-  legalName: "[BUSINESS NAME AS REGISTERED WITH SSM]",
+  legalName: "TCGO DIGITAL",
   /** SSM registration number. */
-  registrationNo: "[SSM REGISTRATION NO.]",
-  /** Registered business address. */
+  registrationNo: "202603318788 (TR0354440-K)",
+  /** Registered business address. Not shown on any page (kai, 2026-12-04). */
   address: "[REGISTERED BUSINESS ADDRESS, MALAYSIA]",
   /** General and order support. */
   supportEmail: "[SUPPORT EMAIL]",

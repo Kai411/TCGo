@@ -13,7 +13,7 @@ useHead({ title: "Terms of Use · TCGo" });
     <h2>1. Who we are and what these terms cover</h2>
     <p>
       TCGo ("TCGo", "we", "us") is operated by {{ OPERATOR.legalName }}, a
-      business registered in Malaysia (SSM {{ OPERATOR.registrationNo }}). These
+      business registered in Malaysia, SSM {{ OPERATOR.registrationNo }}. These
       Terms of Use ("Terms") are a contract between you and us and apply to
       the TCGo website, web app and every service on it, including the
       marketplace, auctions, collection and inventory tools, market price

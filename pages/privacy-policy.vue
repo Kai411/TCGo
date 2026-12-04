@@ -213,7 +213,7 @@ useHead({ title: "Privacy Policy · TCGo" });
 
     <h2>11. Contact</h2>
     <p>
-      {{ OPERATOR.legalName }}, {{ OPERATOR.address }}.<br />
+      {{ OPERATOR.legalName }}, SSM {{ OPERATOR.registrationNo }}.<br />
       Privacy requests: {{ OPERATOR.privacyEmail }}. Other questions:
       {{ OPERATOR.supportEmail }}.
     </p>
