@@ -26,7 +26,11 @@ export interface UsdPrice {
 
 const fromBlock = (subtype: string, block: any): UsdPrice | null => {
   if (!block) return null;
-  const market = block.market ?? block.mid ?? null;
+  // Market only, never mid: mid is the middle of today's asking prices, not
+  // sales, and the price chart (snapshot_prices_range) stores market alone.
+  // Falling back to mid showed a headline the chart could not match and hid
+  // the Cardmarket / Japanese backup price (kai 2026-12-04).
+  const market = block.market ?? null;
   if (market == null) return null;
   return {
     subtype,
