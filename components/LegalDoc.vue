@@ -22,7 +22,8 @@
       <p>
         TCGo is operated by <b>{{ OPERATOR.legalName }}</b>, SSM
         {{ OPERATOR.registrationNo }}. Questions or
-        complaints: <b>{{ OPERATOR.supportEmail }}</b>.
+        complaints: <b>{{ OPERATOR.supportEmail }}</b>, or
+        <NuxtLink :to="OPERATOR.contactForm" class="font-semibold text-pokemon-red hover:underline">send us an enquiry</NuxtLink>.
       </p>
       <nav class="mt-4 flex flex-wrap gap-x-4 gap-y-1" aria-label="Legal">
         <NuxtLink

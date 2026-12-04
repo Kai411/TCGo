@@ -333,7 +333,8 @@ useHead({ title: "Terms of Use · TCGo" });
         Malaysia. Any claim about the item itself is between buyer and seller.
       </li>
       <li>
-        For a complaint about TCGo itself, email {{ OPERATOR.supportEmail }}.
+        For a complaint about TCGo itself, email {{ OPERATOR.supportEmail }}
+        or <NuxtLink :to="OPERATOR.contactForm">send us an enquiry</NuxtLink>.
         We aim to reply within 5 business days.
       </li>
     </ul>

@@ -32,6 +32,7 @@ import { REFUND_FEE_CAP, REFUND_FEE_RATE } from "~/shared/refunds";
 import { HIGH_VALUE_THRESHOLD } from "~/shared/photo-policy";
 import { SELLER_REPLY_BUSINESS_DAYS } from "~/shared/order-problems";
 import { JOIN_FEE_MYR } from "~/shared/order-joining";
+import { HELP_EMAIL } from "~/shared/help";
 
 export const LEGAL_VERSION = "2026-10-07";
 export const LEGAL_EFFECTIVE_DATE = "7 October 2026";
@@ -45,9 +46,11 @@ export const OPERATOR = {
   /** Registered business address. Not shown on any page (kai, 2026-12-04). */
   address: "[REGISTERED BUSINESS ADDRESS, MALAYSIA]",
   /** General and order support. */
-  supportEmail: "[SUPPORT EMAIL]",
+  supportEmail: HELP_EMAIL,
+  /** In-app contact form (Help Center enquiry; asks signed-out visitors to sign in or email). */
+  contactForm: "/account/help/enquiry",
   /** Privacy requests and the Data Protection Officer, if appointed. */
-  privacyEmail: "[PRIVACY EMAIL]",
+  privacyEmail: HELP_EMAIL,
   /** Optional phone or WhatsApp line for complaints. */
   phone: "[SUPPORT PHONE / WHATSAPP]",
 } as const;
