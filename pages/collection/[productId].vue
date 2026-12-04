@@ -1019,15 +1019,22 @@ const rawRows = computed<RawPriceRow[]>(() => {
 // and showing both as a bare number says otherwise.
 const confidence = computed(() => {
   const t = trend.value;
-  const latest = t?.latestAvailableDate ? new Date(t.latestAvailableDate) : null;
+  // Age of the newest REAL point: the carried-forward one is not a price.
+  const latestDate = latestChartPrice.value?.date ?? t?.latestAvailableDate;
+  const latest = latestDate ? new Date(latestDate) : null;
   const ageDays =
     latest && !Number.isNaN(latest.getTime())
       ? Math.max(0, (Date.now() - latest.getTime()) / 86_400_000)
       : null;
   return priceConfidence({
-    market: card.value?.price?.market ?? secondary.value?.market ?? null,
+    // The same figure as the headline (DexCardHero).
+    market:
+      latestChartPrice.value?.market ??
+      card.value?.price?.market ??
+      secondary.value?.market ??
+      null,
     ageDays,
-    snapshotCount: t?.snapshotCount ?? 0,
+    snapshotCount: fullTrend.value?.snapshotCount ?? 0,
     min: t?.min ?? null,
     max: t?.max ?? null,
     // Asking prices from raw copies only. A slab is a different product and
@@ -1035,6 +1042,7 @@ const confidence = computed(() => {
     // to be.
     listingPrices: activeRawListings.value.map((l) => l.price),
     sourceCount: secondary.value ? 2 : 1,
+    noLongerPublished: carriedFrom.value !== null,
   });
 });
 
