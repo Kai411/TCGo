@@ -41,8 +41,10 @@ const address = {
   deliveryState: "sgr",
 };
 
-// A member who has given PDPA consent to the current policies.
-const consented = { consentVersion: LEGAL_VERSION };
+// A member who has given PDPA consent to the current policies and said they
+// are 18 or over (the two blocking steps).
+const adult = { ageConfirmedAt: 1 };
+const consented = { consentVersion: LEGAL_VERSION, ...adult };
 
 describe("identity", () => {
   it("accepts the value Didit's Approved actually maps to", () => {
@@ -114,7 +116,7 @@ describe("PDPA consent", () => {
   it("stops a finished account until it consents", () => {
     // Members who joined before the consent step have email and address
     // done; they must still be asked.
-    const s = onboardingState(address, true);
+    const s = onboardingState({ ...address, ...adult }, true);
     assert.deepEqual(s.remaining, ["consent"]);
     assert.equal(s.complete, false);
   });
@@ -350,11 +352,11 @@ describe("where a confirmed email is needed", () => {
   });
 
   it("asks only for what the page you came from needs", () => {
-    assert.deepEqual(stepsNeededFor("/messages/abc"), ["consent", "email"]);
-    assert.deepEqual(stepsNeededFor("/seller/listings/new"), ["consent", "email"]);
-    assert.deepEqual(stepsNeededFor("/checkout"), ["consent", "email", "address"]);
-    assert.deepEqual(stepsNeededFor("/auctions/a1"), ["consent", "email", "address"]);
-    assert.deepEqual(stepsNeededFor(undefined), ["consent", "email", "address"]);
+    assert.deepEqual(stepsNeededFor("/messages/abc"), ["consent", "age", "email"]);
+    assert.deepEqual(stepsNeededFor("/seller/listings/new"), ["consent", "age", "email"]);
+    assert.deepEqual(stepsNeededFor("/checkout"), ["consent", "age", "email", "address"]);
+    assert.deepEqual(stepsNeededFor("/auctions/a1"), ["consent", "age", "email", "address"]);
+    assert.deepEqual(stepsNeededFor(undefined), ["consent", "age", "email", "address"]);
   });
 
   it("finishes once the needed steps are done, even with others left", () => {

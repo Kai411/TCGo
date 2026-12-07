@@ -4,10 +4,11 @@
 // and any screen that wants to show progress — so "you still need X" and the
 // thing that actually stops you can never disagree.
 //
-// BUYING ASKS FOR THREE THINGS
+// BUYING ASKS FOR FOUR THINGS
 //   1. Personal data consent  — PDPA: no collecting before they agree
-//   2. Confirm the email      — proves the address can receive the code
-//   3. Delivery address       — nothing can be quoted or shipped without one
+//   2. Date of birth          — under 18 can't buy, bid or sell (shared/age.ts)
+//   3. Confirm the email      — proves the address can receive the code
+//   4. Delivery address       — nothing can be quoted or shipped without one
 //
 // Consent is tied to LEGAL_VERSION, so bumping it asks every member again —
 // existing accounts included, which is how members who joined before this
@@ -24,11 +25,12 @@
 // collected as contact detail and never verified. The old beta program gated
 // on a WhatsApp check that could not actually be performed.
 
+import { hasAgeAnswer, isAdultMember } from "~/shared/age";
 import { isKycVerified, type KycStatus } from "~/shared/didit";
 import { LEGAL_VERSION } from "~/shared/legal";
 import { hasSellerType } from "~/shared/seller-disclosure";
 
-export type OnboardingStepId = "consent" | "email" | "address";
+export type OnboardingStepId = "consent" | "age" | "email" | "address";
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -42,6 +44,13 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
     id: "consent",
     title: "Your personal data",
     blurb: "What we collect, why, and your OK to go ahead.",
+  },
+  {
+    // Right after consent, so it is asked at sign-up, and members who joined
+    // before it existed are asked once on their next visit.
+    id: "age",
+    title: "Your date of birth",
+    blurb: "You need to be 18 or over to buy, bid or sell.",
   },
   {
     id: "email",
@@ -66,6 +75,9 @@ export interface OnboardingView {
   deliveryCity?: string | null;
   deliveryState?: string | null;
   kycStatus?: string | null;
+  /** Server-written, private (shared/age.ts). */
+  ageConfirmedAt?: number | null;
+  ageDeclinedAt?: number | null;
 }
 
 /**
@@ -109,14 +121,16 @@ export const hasIdentity = (p: OnboardingView | null | undefined): boolean =>
  * page. Both are asked for where they are needed instead — checkout, a bid,
  * the seller area and messages (see needsConfirmedEmail and readyToBuy).
  * Consent still blocks: the PDPA wants it before anything else is collected.
+ * So does the age question. It is one tap, it decides what the account may
+ * do, and asking it later would let a minor fill a cart first.
  */
 const NEEDED_TO_BUY: readonly OnboardingStepId[] = ["email", "address"];
 
-/** What a purchase or a bid needs: a confirmed email and somewhere to ship. */
+/** What a purchase or a bid needs: 18 or over, a confirmed email and somewhere to ship. */
 export const readyToBuy = (
   p: OnboardingView | null | undefined,
   emailVerified: boolean,
-): boolean => emailVerified && hasDeliveryAddress(p);
+): boolean => isAdultMember(p) && emailVerified && hasDeliveryAddress(p);
 
 /**
  * Routes that act in someone's name, so the email behind it must be real:
@@ -126,6 +140,18 @@ const CONFIRMED_EMAIL_PREFIXES = ["/checkout", "/seller", "/messages"];
 
 export const needsConfirmedEmail = (path: string): boolean =>
   CONFIRMED_EMAIL_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
+
+/**
+ * Routes closed to a member who said they are under 18: the same places that
+ * act in someone's name. Buying and selling are contracts a minor can't make,
+ * and messages are with adult strangers about those deals. Bids are checked
+ * in the page and refused by the server. Browsing, Dex and a collection stay
+ * open.
+ */
+export const needsAdult = needsConfirmedEmail;
+
+/** Where a minor is sent instead. Kept off every gate so it can't loop. */
+export const AGE_RESTRICTED_PATH = "/age-restricted";
 
 export interface OnboardingState {
   /** Steps still outstanding, in the order they should be done. */
@@ -151,6 +177,7 @@ export const onboardingState = (
 ): OnboardingState => {
   const done: Record<OnboardingStepId, boolean> = {
     consent: hasCurrentConsent(p),
+    age: hasAgeAnswer(p),
     email: emailVerified,
     address: hasDeliveryAddress(p),
   };
@@ -176,7 +203,7 @@ export const onboardingState = (
  */
 export const stepsNeededFor = (next: string | null | undefined): OnboardingStepId[] => {
   const path = (next ?? "").split(/[?#]/)[0];
-  if (path && path !== "/checkout" && needsConfirmedEmail(path)) return ["consent", "email"];
+  if (path && path !== "/checkout" && needsConfirmedEmail(path)) return ["consent", "age", "email"];
   return ONBOARDING_STEPS.map((s) => s.id);
 };
 
@@ -196,6 +223,7 @@ const OPEN_PREFIXES = [
   "/refund-policy",
   "/seller-policy",
   "/update-notice",
+  AGE_RESTRICTED_PATH,
 ];
 
 export const isOnboardingExempt = (path: string): boolean =>

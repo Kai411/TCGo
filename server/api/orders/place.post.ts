@@ -14,6 +14,7 @@ import { quoteShippingForBuyer, type BuyerShippingQuote } from "~/server/utils/s
 import { billplzDeleteBill } from "~/server/utils/billplz";
 import { isAvailable } from "~/shared/card-availability";
 import { isSellingSuspended } from "~/shared/moderation";
+import { ageRefusal } from "~/shared/age";
 import { regionForState, shippingQuoteKey } from "~/shared/shipping";
 import { lineItemsFromListings, roundRM, type ListingPriceView } from "~/shared/order-price";
 
@@ -31,6 +32,10 @@ export default defineEventHandler(async (event) => {
 
   const db = getAdminFirestore();
   const buyer = (await getUserProfile(db, caller.uid)) as any;
+  // Under 18 can't buy (shared/age.ts). The checkout page is closed to them
+  // too, but that runs in their browser.
+  const tooYoung = ageRefusal(buyer);
+  if (tooYoung) throw createError({ statusCode: 403, message: tooYoung });
   if (!buyer?.deliveryPostcode || !buyer?.deliveryState) {
     throw createError({ statusCode: 400, message: "Add a delivery address before placing an order" });
   }

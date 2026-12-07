@@ -20,6 +20,7 @@ import {
 import { splitProfileWrite } from "~/shared/private-profile";
 import { privateProfileRef } from "~/server/utils/user-profile";
 import { SELLER_DISCLOSURES } from "~/shared/seller-disclosure";
+import { agePatch, birthDateFromMyKad, isOfAge, MINIMUM_AGE, parseBirthDate } from "~/shared/age";
 
 /**
  * Whole-number floats (1.0) → integers (1), recursively, matching Didit's
@@ -131,8 +132,8 @@ export default defineEventHandler(async (event) => {
 
   // 5. Apply. vendor_data is our Firebase uid — set server-side at session
   //    creation, so it can't be spoofed by the client.
-  const next = kycStatusFor(status);
-  if (!uid || next === null) {
+  const nextStatus = kycStatusFor(status);
+  if (!uid || nextStatus === null) {
     return { ok: true, ignored: `status ${status}` };
   }
 
@@ -157,10 +158,30 @@ export default defineEventHandler(async (event) => {
 
   const now = Date.now();
   const patch: Record<string, unknown> = {
-    kycStatus: next,
+    kycStatus: nextStatus,
     kycStatusAt: now,
     kycSessionId: parsed.session_id ?? null,
   };
+
+  // The under-18 check (shared/age.ts). Didit's own birth date first, the
+  // MyKad digits if it gave none. A verified document of someone under 18 is
+  // a decline: selling is a contract a minor can't make. Nothing else from
+  // their document is kept.
+  let next = nextStatus;
+  if (next === "verified") {
+    const idv = parsed.decision?.id_verifications?.[0];
+    const birth =
+      parseBirthDate(idv?.date_of_birth, now) ?? birthDateFromMyKad(myKadNumberFrom(idv), now);
+    if (birth) {
+      const adult = isOfAge(birth, now);
+      Object.assign(patch, agePatch(adult, "kyc", now, FieldValue.delete()));
+      if (!adult) {
+        next = "declined";
+        patch.kycStatus = next;
+        patch.kycDeclineReason = `Under ${MINIMUM_AGE}`;
+      }
+    }
+  }
 
   if (next === "verified") {
     patch.kycVerifiedAt = now;
@@ -186,7 +207,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  if (next === "declined") {
+  if (next === "declined" && !patch.kycDeclineReason) {
     // Keep the reason terse and non-sensitive; the full decision stays at Didit.
     const warnings = parsed.decision?.id_verifications?.[0]?.warnings;
     patch.kycDeclineReason =

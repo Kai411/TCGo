@@ -8,10 +8,13 @@
 // closes that gap. Pages no longer carry redirects of their own.
 
 import type { RouteLocationNormalized, RouteLocationRaw } from "vue-router";
+import { isMinorMember } from "~/shared/age";
 import {
+  AGE_RESTRICTED_PATH,
   isOnboardingExempt,
   isSellerArea,
   isSellerOnboardingExempt,
+  needsAdult,
   needsConfirmedEmail,
   onboardingState,
   sellerOnboardingState,
@@ -46,6 +49,10 @@ export const buyerGateRedirect = (to: To): RouteLocationRaw | null => {
   // Nothing left to do here: back to wherever they were headed.
   if (to.path === "/onboarding" && state.complete) return safeNext(to.query.next);
   if (isOnboardingExempt(to.path)) return null;
+
+  // Under 18: no buying, selling or messaging. Checked before the email, so
+  // a minor isn't asked for a code to reach a page they can't use anyway.
+  if (isMinorMember(profile.value) && needsAdult(to.path)) return AGE_RESTRICTED_PATH;
 
   const needsEmail = !verified && needsConfirmedEmail(to.path);
   if (!state.blocking && !needsEmail) return null;
