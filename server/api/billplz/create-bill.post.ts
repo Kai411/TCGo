@@ -18,6 +18,8 @@ import {
   billplzDeleteBill,
 } from "~/server/utils/billplz";
 import { requireUser } from "~/server/utils/auth";
+import { getUserProfile } from "~/server/utils/user-profile";
+import { ageRefusal } from "~/shared/age";
 import { isAvailable, unavailableReason } from "~/shared/card-availability";
 import { isHiddenByStaff, isSellingSuspended } from "~/shared/moderation";
 import { priceOrderForPayment } from "~/server/utils/order-pricing";
@@ -55,6 +57,10 @@ export default defineEventHandler(async (event) => {
   if (!order.deliveryAddress?.postcode) {
     throw createError({ statusCode: 400, message: "Delivery address required before payment" });
   }
+  // Under 18 can't buy (shared/age.ts), including an order placed before
+  // they answered the age question.
+  const tooYoung = ageRefusal(await getUserProfile(db, caller.uid));
+  if (tooYoung) throw createError({ statusCode: 403, message: tooYoung });
 
   // A seller TCGo has suspended can't be paid, and neither can a listing TCGo
   // took down: the order may have been made before staff acted, and taking

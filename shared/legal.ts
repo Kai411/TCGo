@@ -32,6 +32,7 @@ import { REFUND_FEE_CAP, REFUND_FEE_RATE } from "~/shared/refunds";
 import { HIGH_VALUE_THRESHOLD } from "~/shared/photo-policy";
 import { SELLER_REPLY_BUSINESS_DAYS } from "~/shared/order-problems";
 import { JOIN_FEE_MYR } from "~/shared/order-joining";
+import { MINIMUM_AGE } from "~/shared/age";
 
 export const LEGAL_VERSION = "2026-10-07";
 export const LEGAL_EFFECTIVE_DATE = "7 October 2026";
@@ -89,7 +90,7 @@ export const POLICY_DEFAULTS = {
   /** Floor of TCGo's liability cap, in RM. */
   liabilityFloorRm: 100,
   /** Minimum age to hold an account without a parent or guardian. */
-  minimumAge: 18,
+  minimumAge: MINIMUM_AGE,
   /** Days of notice before a material change to these terms takes effect. */
   changeNoticeDays: 14,
 } as const;

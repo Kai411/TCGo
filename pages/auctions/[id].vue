@@ -425,7 +425,8 @@
 import { formatMoney, formatRM } from "~/shared/format-money";
 import { listingDetailRows, listingSubtitle } from "~/shared/listing-details";
 import { AUCTION_PAYMENT_WINDOW_HOURS } from "~/shared/auctions";
-import { readyToBuy } from "~/shared/onboarding";
+import { AGE_RESTRICTED_PATH, readyToBuy } from "~/shared/onboarding";
+import { isMinorMember } from "~/shared/age";
 
 const route = useRoute();
 const auctionId = route.params.id as string;
@@ -626,6 +627,11 @@ const bidIntroSeen = () => {
 const beforeBid = (label: string, action: () => Promise<void>) => {
   // A bid is a promise to pay, so it needs a confirmed email and somewhere
   // to ship. Onboarding asks for whichever is missing and comes back here.
+  // Under 18 can't make that promise at all (the server refuses it too).
+  if (isMinorMember(myProfile.value)) {
+    navigateTo(AGE_RESTRICTED_PATH);
+    return;
+  }
   if (!readyToBuy(myProfile.value, !!user.value?.emailVerified)) {
     navigateTo({ path: "/onboarding", query: { next: route.fullPath } });
     return;
