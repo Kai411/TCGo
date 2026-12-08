@@ -35,3 +35,10 @@
 [images]
   # i.ebayimg.com: eBay listing photos on the card price page (shared/ebay.ts).
   remote_images = ['https://tcgplayer-cdn\.tcgplayer\.com/.*', 'https://i\.ebayimg\.com/.*']
+
+# Self-hosted Inter (public/fonts/inter). The file names carry the font
+# version, so a new version means new names: safe to cache for a year.
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
