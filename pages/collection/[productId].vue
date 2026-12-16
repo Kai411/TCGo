@@ -1275,8 +1275,26 @@ onBeforeUnmount(() => stopPhoneQuery?.());
 // Phone: the chart grows with the screen (110px up to a 680px-tall view,
 // 200px from 860px), so the card, its details and the chart all fit the first
 // screen on any phone (see DexCardHero). Desktop keeps a fixed height.
+// Read the small viewport (100svh, the height with the address bar shown)
+// rather than innerHeight: innerHeight changes as the phone browser's bars
+// hide and show while scrolling, which resized the chart and so the card.
+// Without svh support, fall back to innerHeight and only re-read it when the
+// width changes (rotation), never on a height-only scroll resize.
 const viewportHeight = ref(844);
-const syncViewport = () => (viewportHeight.value = window.innerHeight);
+const smallViewportHeight = () => {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
+  document.body.appendChild(probe);
+  const h = probe.offsetHeight;
+  probe.remove();
+  return h || window.innerHeight;
+};
+let lastViewportWidth = 0;
+const syncViewport = () => {
+  if (window.innerWidth === lastViewportWidth) return;
+  lastViewportWidth = window.innerWidth;
+  viewportHeight.value = smallViewportHeight();
+};
 onMounted(() => {
   syncViewport();
   window.addEventListener("resize", syncViewport, { passive: true });
