@@ -431,12 +431,15 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
    nav (with main's 16px top padding) and the bottom nav (64px bar, its
    safe-area padding and the Sell button's 22px bump), less a small gap. The
    card's row flexes to fill what is left, between a floor that keeps it
-   recognisable on a 640px-tall phone and a cap on tall ones. */
+   recognisable on a 640px-tall phone and a cap on tall ones.
+   svh, not dvh: dvh changes as the phone browser's address bar hides and
+   shows while scrolling, which made the card shrink and grow. svh is the
+   height with the bars shown, so the first screen still fits and stays put. */
 @media (max-width: 1023.98px) {
   .dex-hero {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 10.5rem - max(16px, env(safe-area-inset-bottom)));
+    height: calc(100svh - 10.5rem - max(16px, env(safe-area-inset-bottom)));
   }
   .dex-hero__card {
     flex: 1 1 0;
@@ -454,7 +457,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer));
     align-items: start;
   }
   .dex-hero__card {
-    height: clamp(22rem, calc(100dvh - 15rem), 30rem);
+    height: clamp(22rem, calc(100svh - 15rem), 30rem);
   }
 }
 .btn {

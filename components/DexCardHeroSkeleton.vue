@@ -81,7 +81,7 @@ const emit = defineEmits<{ back: [] }>();
   .dex-hero {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 10.5rem - max(16px, env(safe-area-inset-bottom)));
+    height: calc(100svh - 10.5rem - max(16px, env(safe-area-inset-bottom)));
   }
   .dex-hero__card {
     flex: 1 1 0;
@@ -97,7 +97,7 @@ const emit = defineEmits<{ back: [] }>();
     align-items: start;
   }
   .dex-hero__card {
-    height: clamp(22rem, calc(100dvh - 15rem), 30rem);
+    height: clamp(22rem, calc(100svh - 15rem), 30rem);
   }
 }
 </style>
