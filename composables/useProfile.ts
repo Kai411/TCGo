@@ -129,6 +129,10 @@ export interface UserProfile {
   kycDocumentType?: string;
   kycIssuingState?: string;
   kycDeclineReason?: string | null;
+  /** The under-18 check (shared/age.ts). Server-written, private. */
+  ageConfirmedAt?: number | null;
+  ageDeclinedAt?: number | null;
+  ageSource?: "self" | "kyc";
   // Courier brands this seller would rather ship with, e.g. ["J&T Express"].
   // Best-effort: if none serve a given route, quoting falls back to the
   // cheapest available rather than blocking the sale.

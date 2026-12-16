@@ -95,6 +95,62 @@
           </button>
         </template>
 
+        <!-- ── Age ──────────────────────────────────────────────────── -->
+        <!-- Day, month and year as three fields rather than a date picker:
+             a calendar opens on this month and makes someone born in 1990
+             page back decades, and browser autofill fills bday-* fields in
+             one tap. Only the answer (18 or over, or not) is kept. -->
+        <template v-else-if="state.current === 'age'">
+          <h1 class="text-2xl font-bold text-ink dark:text-white">When were you born?</h1>
+          <p class="mt-1.5 text-label text-ink-muted dark:text-zinc-400">
+            You need to be {{ MINIMUM_AGE }} or over to buy, bid or sell on TCGo. We keep only
+            whether you are, not the date.
+          </p>
+
+          <fieldset class="mt-5">
+            <legend class="sr-only">Date of birth</legend>
+            <div class="grid grid-cols-[4.5rem_1fr_5.5rem] gap-3">
+              <label class="block">
+                <span class="lbl">Day</span>
+                <input
+                  v-model="dob.day"
+                  inputmode="numeric"
+                  autocomplete="bday-day"
+                  maxlength="2"
+                  placeholder="DD"
+                  class="field tabular-nums"
+                />
+              </label>
+              <label class="block">
+                <span class="lbl">Month</span>
+                <select v-model="dob.month" autocomplete="bday-month" class="field">
+                  <option value="" disabled>Month</option>
+                  <option v-for="(m, i) in MONTHS" :key="m" :value="String(i + 1)">{{ m }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="lbl">Year</span>
+                <input
+                  v-model="dob.year"
+                  inputmode="numeric"
+                  autocomplete="bday-year"
+                  maxlength="4"
+                  placeholder="YYYY"
+                  class="field tabular-nums"
+                />
+              </label>
+            </div>
+          </fieldset>
+          <p class="mt-2 text-caption text-ink-soft dark:text-zinc-500">
+            Check it before you continue. It can't be changed here afterwards.
+          </p>
+
+          <p v-if="error" class="mt-3 text-label text-rose-600 dark:text-rose-400">{{ error }}</p>
+          <button :disabled="busy || !dobComplete" @click="saveAge" class="btn-primary mt-5">
+            <span v-if="busy" class="spinner" />Continue
+          </button>
+        </template>
+
         <!-- ── Email ────────────────────────────────────────────────── -->
         <template v-else-if="state.current === 'email'">
           <h1 class="text-2xl font-bold text-ink dark:text-white">Confirm your email</h1>
@@ -211,7 +267,9 @@
 import { computed, onUnmounted, reactive, ref, watch } from "vue";
 import { MY_STATES, stateForPostcode } from "~/shared/my-states";
 import { newAddressId } from "~/shared/addresses";
+import { MINIMUM_AGE, parseBirthDate } from "~/shared/age";
 import {
+  AGE_RESTRICTED_PATH,
   ONBOARDING_STEPS,
   needsConfirmedEmail,
   onboardingState,
@@ -229,6 +287,7 @@ const RESEND_COOLDOWN_S = 30;
 const { user, requestCode, confirmEmail, signOut } = useAuth();
 const { profile, saveAddresses, loading: loadingProfile } = useMyProfile();
 const { recordConsent } = useConsent();
+const { authedFetch } = useAuthedFetch();
 const route = useRoute();
 
 const busy = ref(false);
@@ -341,6 +400,42 @@ const giveConsent = () =>
       throw new Error("Couldn't save your consent. Check your connection and try again.");
     }
     consentTicked.value = false;
+  });
+
+// ── Age step ──────────────────────────────────────────────────────────
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const dob = reactive({ day: "", month: "", year: "" });
+watch(
+  () => [dob.day, dob.year],
+  ([d, y]) => {
+    const dd = d.replace(/\D/g, "").slice(0, 2);
+    const yy = y.replace(/\D/g, "").slice(0, 4);
+    if (dd !== d) dob.day = dd;
+    if (yy !== y) dob.year = yy;
+  },
+);
+const dobIso = computed(() =>
+  dob.day && dob.month && dob.year.length === 4
+    ? `${dob.year}-${dob.month.padStart(2, "0")}-${dob.day.padStart(2, "0")}`
+    : "",
+);
+const dobComplete = computed(() => !!dobIso.value);
+
+const saveAge = () =>
+  run(async () => {
+    if (!parseBirthDate(dobIso.value)) {
+      error.value = "That date doesn't look right. Check the day, month and year.";
+      return;
+    }
+    const res = await authedFetch<{ ok: true; adult: boolean }>("/api/account/age", {
+      method: "POST",
+      body: { dateOfBirth: dobIso.value },
+    });
+    // Under 18: the rest of setup only leads to things they can't do.
+    if (!res.adult) await navigateTo(AGE_RESTRICTED_PATH);
   });
 
 // ── Address step ──────────────────────────────────────────────────────

@@ -33,9 +33,11 @@ useHead({ title: "Terms of Use · TCGo" });
     <h2>2. Eligibility and your account</h2>
     <ul>
       <li>
-        You must be at least {{ D.minimumAge }} years old, or have your parent
-        or legal guardian's permission and supervision to use TCGo. Selling
-        requires you to be {{ D.minimumAge }} or over.
+        You must be {{ D.minimumAge }} or over to buy, bid, sell or message
+        other members. If you are under {{ D.minimumAge }}, you may browse
+        TCGo and use TCGo Dex only with your parent or legal guardian's
+        permission and supervision. We ask your date of birth once and may
+        check it against your identity document when you verify to sell.
       </li>
       <li>Give accurate details and keep them up to date.</li>
       <li>

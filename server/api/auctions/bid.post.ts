@@ -13,6 +13,7 @@ import { requireUser } from "~/server/utils/auth";
 import { getUserProfile } from "~/server/utils/user-profile";
 import { tellOutbidders } from "~/server/utils/auction-outbid";
 import { noteError } from "~/server/utils/oplog";
+import { ageRefusal } from "~/shared/age";
 import {
   publicSummary,
   resolveBid,
@@ -52,6 +53,9 @@ export default defineEventHandler(async (event) => {
   if (sellerSnap.data()?.sellingSuspended === true) {
     throw createError({ statusCode: 409, message: "This auction isn't available." });
   }
+  // A bid is a binding promise to pay, which someone under 18 can't make.
+  const tooYoung = ageRefusal(profile);
+  if (tooYoung) throw createError({ statusCode: 403, message: tooYoung });
   // The delivery phone counts: it is the number new members give.
   if (!profile?.phone && !profile?.whatsappNumber && !profile?.deliveryPhone) {
     throw createError({ statusCode: 400, message: "Please add your contact number in your Profile before bidding." });

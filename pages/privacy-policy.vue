@@ -29,6 +29,10 @@ useHead({ title: "Privacy Policy · TCGo" });
           <td>When you create an account or sign in with Google</td>
         </tr>
         <tr>
+          <td>Your date of birth, to check you are {{ D.minimumAge }} or over. We keep only the answer (and whether it came from you or from identity verification), not the date</td>
+          <td>Once, after you create an account</td>
+        </tr>
+        <tr>
           <td>Phone number, delivery addresses and pickup address</td>
           <td>When you buy, sell or book shipping</td>
         </tr>
@@ -201,7 +205,8 @@ useHead({ title: "Privacy Policy · TCGo" });
     <p>
       TCGo is not meant for children under 13, and we don't knowingly collect
       their data. Users under {{ D.minimumAge }} may only use TCGo with a
-      parent or guardian's consent, and cannot sell. If you believe a child
+      parent or guardian's consent, to browse and use TCGo Dex. They cannot
+      buy, bid, sell or message other members. If you believe a child
       has given us data, contact us and we'll delete it.
     </p>
 
