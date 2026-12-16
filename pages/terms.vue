@@ -13,7 +13,7 @@ useHead({ title: "Terms of Use · TCGo" });
     <h2>1. Who we are and what these terms cover</h2>
     <p>
       TCGo ("TCGo", "we", "us") is operated by {{ OPERATOR.legalName }}, a
-      business registered in Malaysia (SSM {{ OPERATOR.registrationNo }}). These
+      business registered in Malaysia, SSM {{ OPERATOR.registrationNo }}. These
       Terms of Use ("Terms") are a contract between you and us and apply to
       the TCGo website, web app and every service on it, including the
       marketplace, auctions, collection and inventory tools, market price
@@ -33,9 +33,11 @@ useHead({ title: "Terms of Use · TCGo" });
     <h2>2. Eligibility and your account</h2>
     <ul>
       <li>
-        You must be at least {{ D.minimumAge }} years old, or have your parent
-        or legal guardian's permission and supervision to use TCGo. Selling
-        requires you to be {{ D.minimumAge }} or over.
+        You must be {{ D.minimumAge }} or over to buy, bid, sell or message
+        other members. If you are under {{ D.minimumAge }}, you may browse
+        TCGo and use TCGo Dex only with your parent or legal guardian's
+        permission and supervision. We ask your date of birth once and may
+        check it against your identity document when you verify to sell.
       </li>
       <li>Give accurate details and keep them up to date.</li>
       <li>
@@ -333,7 +335,8 @@ useHead({ title: "Terms of Use · TCGo" });
         Malaysia. Any claim about the item itself is between buyer and seller.
       </li>
       <li>
-        For a complaint about TCGo itself, email {{ OPERATOR.supportEmail }}.
+        For a complaint about TCGo itself, email {{ OPERATOR.supportEmail }}
+        or <NuxtLink :to="OPERATOR.contactForm">send us an enquiry</NuxtLink>.
         We aim to reply within 5 business days.
       </li>
     </ul>

@@ -1,130 +1,188 @@
 <template>
-  <div class="min-h-screen bg-white text-black">
+  <!-- The page chrome follows the site theme. The label preview is a sheet of
+       paper: it stays white with black text in both themes, because that is
+       exactly what prints (and what the thermal PNGs contain). -->
+  <div class="labels-page min-h-[100dvh] bg-canvas text-ink dark:bg-canvas-inverse dark:text-zinc-100">
     <!-- Toolbar (hidden when printing) -->
-    <div class="no-print sticky top-0 z-10 bg-white border-b border-gray-200 px-4 h-14 flex items-center justify-between gap-3">
-      <NuxtLink to="/seller/items" class="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-black shrink-0">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        Back
-      </NuxtLink>
+    <header
+      class="no-print sticky top-0 z-10 border-b border-black/[0.06] dark:border-white/[0.08] bg-canvas/85 dark:bg-canvas-inverse/85 backdrop-blur-md pt-[env(safe-area-inset-top)]"
+    >
+      <div class="max-w-[calc(210mm+3rem)] mx-auto px-2 sm:px-6 h-14 flex items-center gap-2">
+        <NuxtLink
+          to="/seller/items"
+          aria-label="Back to items"
+          class="lbl-press w-11 h-11 -ml-0.5 inline-flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-black/[0.04] dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/[0.06] shrink-0"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </NuxtLink>
 
-      <!-- Mode toggle -->
-      <div class="inline-flex p-0.5 bg-gray-100 rounded-lg">
-        <button
-          @click="mode = 'sheet'"
-          class="px-3 py-1 text-xs font-semibold rounded-md transition-colors"
-          :class="mode === 'sheet' ? 'bg-white shadow-sm text-black' : 'text-gray-500'"
-        >A4 sheet</button>
-        <button
-          @click="mode = 'thermal'"
-          class="px-3 py-1 text-xs font-semibold rounded-md transition-colors"
-          :class="mode === 'thermal' ? 'bg-white shadow-sm text-black' : 'text-gray-500'"
-        >Thermal</button>
-      </div>
+        <div class="min-w-0 flex-1">
+          <h1 class="text-[15px] font-semibold leading-tight truncate">Print labels</h1>
+          <p class="text-xs text-ink-muted dark:text-zinc-400 tabular-nums leading-tight">
+            <template v-if="ready">{{ labelCards.length }} label{{ labelCards.length === 1 ? "" : "s" }}</template>
+            <template v-else>Preparing…</template>
+          </p>
+        </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="text-xs text-gray-500 tabular-nums hidden md:inline">{{ labelCards.length }} label{{ labelCards.length === 1 ? "" : "s" }}</span>
         <button
           v-if="mode === 'sheet'"
-          @click="sheetFit = !sheetFit"
-          class="px-2.5 py-2 rounded-lg text-xs font-semibold border border-gray-200 text-gray-600"
-        >{{ sheetFit ? "Actual size" : "Fit width" }}</button>
-        <button
-          v-if="mode === 'sheet'"
+          type="button"
           @click="print"
           :disabled="!ready || labelCards.length === 0"
-          class="px-4 py-2 rounded-lg text-sm font-semibold bg-pokemon-red text-white hover:bg-red-700 transition-colors disabled:opacity-50"
-        >Print / PDF</button>
+          class="lbl-press h-10 px-4 rounded-full text-sm font-semibold bg-pokemon-red text-white hover:bg-pokemon-red-dark disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-2 shrink-0"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+          Print / PDF
+        </button>
         <button
           v-else
+          type="button"
           @click="downloadAllThermal"
           :disabled="!thermalReady || thermalImages.length === 0 || zipping"
-          class="px-4 py-2 rounded-lg text-sm font-semibold bg-pokemon-red text-white hover:bg-red-700 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
+          class="lbl-press h-10 px-4 rounded-full text-sm font-semibold bg-pokemon-red text-white hover:bg-pokemon-red-dark disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-2 shrink-0"
         >
-          <span v-if="zipping" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+          <span v-if="zipping" class="animate-spin rounded-full h-4 w-4 border-2 border-white/40 border-t-white" />
+          <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           Download ZIP
         </button>
       </div>
-    </div>
+
+      <!-- Controls row: format switch, and the format's own option -->
+      <div class="max-w-[calc(210mm+3rem)] mx-auto px-3 sm:px-6 pb-2.5 flex items-center justify-between gap-3">
+        <div role="tablist" aria-label="Label format" class="inline-flex p-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.06]">
+          <button
+            v-for="m in MODES"
+            :key="m.id"
+            type="button"
+            role="tab"
+            :aria-selected="mode === m.id"
+            @click="mode = m.id"
+            class="h-8 px-3.5 rounded-full text-xs font-semibold transition-colors duration-150"
+            :class="mode === m.id
+              ? 'bg-white text-ink shadow-sm dark:bg-white/[0.14] dark:text-white'
+              : 'text-ink-muted hover:text-ink dark:text-zinc-400 dark:hover:text-white'"
+          >{{ m.label }}</button>
+        </div>
+
+        <button
+          v-if="mode === 'sheet'"
+          type="button"
+          @click="sheetFit = !sheetFit"
+          :aria-pressed="sheetFit"
+          class="lbl-press h-8 px-3 rounded-full text-xs font-semibold border border-black/[0.08] text-ink-muted hover:text-ink dark:border-white/[0.10] dark:text-zinc-300 dark:hover:text-white inline-flex items-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <template v-if="sheetFit"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></template>
+            <template v-else><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/></template>
+          </svg>
+          {{ sheetFit ? "Actual size" : "Fit width" }}
+        </button>
+      </div>
+    </header>
 
     <!-- Loading -->
-    <div v-if="!ready" class="flex flex-col items-center justify-center py-24 text-gray-500">
+    <div v-if="!ready" class="no-print flex flex-col items-center justify-center py-24 text-ink-muted dark:text-zinc-400">
       <TcgoLoader class="mb-3" label="Generating QR codes" />
       <p class="text-sm">Generating QR codes…</p>
     </div>
 
-    <div v-else-if="labelCards.length === 0" class="text-center py-24 text-gray-500">
-      <p class="text-sm">
-        <template v-if="skippedCount">
-          Nothing to print — {{ skippedCount }} selected
-          {{ skippedCount === 1 ? "item has" : "items have" }} already sold.
-        </template>
-        <template v-else>No items to print.</template>
+    <!-- Empty -->
+    <div v-else-if="labelCards.length === 0" class="no-print max-w-sm mx-auto text-center px-6 py-24">
+      <div class="mx-auto mb-4 w-12 h-12 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center text-ink-muted dark:text-zinc-400">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+      </div>
+      <p class="text-sm font-semibold">
+        <template v-if="skippedCount">Nothing to print</template>
+        <template v-else>No items to print</template>
       </p>
-      <NuxtLink to="/seller/items" class="text-pokemon-red hover:underline text-sm">Back to items</NuxtLink>
+      <p class="mt-1 text-sm text-ink-muted dark:text-zinc-400 text-pretty">
+        <template v-if="skippedCount">
+          {{ skippedCount }} selected {{ skippedCount === 1 ? "item has" : "items have" }} already sold.
+        </template>
+        <template v-else>Select items on your Items page, then tap Labels.</template>
+      </p>
+      <NuxtLink to="/seller/items" class="lbl-press mt-5 inline-flex h-10 items-center px-4 rounded-full text-sm font-semibold border border-black/[0.08] dark:border-white/[0.10] hover:bg-black/[0.03] dark:hover:bg-white/[0.05]">Back to items</NuxtLink>
     </div>
 
-    <p
-      v-if="ready && labelCards.length && skippedCount"
-      class="no-print text-center text-xs text-amber-600 pt-3"
-    >
-      {{ skippedCount }} sold {{ skippedCount === 1 ? "item was" : "items were" }} skipped.
-    </p>
-
-    <!-- A4 SHEET MODE -->
-    <div v-else-if="mode === 'sheet'" class="sheet-scroll overflow-auto">
-      <div
-        class="print-sheet p-4 mx-auto"
-        :style="sheetFit ? 'width:100%;max-width:210mm' : 'width:210mm'"
+    <template v-else>
+      <p
+        v-if="skippedCount"
+        role="status"
+        class="no-print max-w-[calc(210mm+3rem)] mx-auto px-4 sm:px-6 pt-3 text-xs text-amber-700 dark:text-amber-400"
       >
-        <div class="grid grid-cols-3 gap-2">
-          <div
-            v-for="l in labelCards"
-            :key="l.id"
-            class="label flex gap-2 items-center border border-gray-300 rounded p-2 break-inside-avoid"
-          >
-            <img :src="l.qr" :alt="`QR ${l.id}`" class="w-[64px] h-[64px] shrink-0" />
-            <div class="min-w-0 flex-1">
-              <p class="text-[11px] font-bold leading-tight line-clamp-2 break-words">{{ l.cardName }}</p>
-              <p class="text-[9px] text-gray-600 truncate">{{ l.sub }}</p>
-              <div class="flex items-center justify-between mt-0.5">
-                <span class="text-[9px] text-gray-500">{{ l.condition || "—" }}</span>
-                <span class="text-[11px] font-extrabold tabular-nums">RM {{ l.price }}</span>
+        {{ skippedCount }} sold {{ skippedCount === 1 ? "item was" : "items were" }} skipped.
+      </p>
+
+      <!-- A4 SHEET MODE -->
+      <div v-if="mode === 'sheet'" class="sheet-scroll overflow-auto px-3 sm:px-6 py-4 sm:py-8">
+        <div
+          class="print-sheet mx-auto bg-white text-black p-4 rounded-sm shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_28px_-6px_rgba(0,0,0,0.14)] ring-1 ring-black/[0.06] dark:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.6)] dark:ring-white/[0.08]"
+          :style="sheetFit ? 'width:100%;max-width:210mm' : 'width:210mm'"
+        >
+          <div class="grid grid-cols-3 gap-2">
+            <div
+              v-for="l in labelCards"
+              :key="l.id"
+              class="label flex gap-2 items-center border border-gray-300 rounded p-2 break-inside-avoid"
+            >
+              <img :src="l.qr" :alt="`QR ${l.id}`" class="w-[64px] h-[64px] shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-bold leading-tight line-clamp-2 break-words">{{ l.cardName }}</p>
+                <p class="text-[9px] text-gray-600 truncate">{{ l.sub }}</p>
+                <div class="flex items-center justify-between mt-0.5">
+                  <span class="text-[9px] text-gray-500">{{ l.condition || "—" }}</span>
+                  <span class="text-[11px] font-extrabold tabular-nums">RM {{ l.price }}</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- THERMAL MODE -->
-    <div v-else class="no-print p-4 max-w-3xl mx-auto">
-      <!-- Size selector -->
-      <div class="flex items-center gap-2 mb-4 flex-wrap">
-        <span class="text-xs font-semibold text-gray-500">Label size:</span>
-        <button
-          v-for="s in THERMAL_SIZES"
-          :key="s.id"
-          @click="thermalSize = s.id"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors"
-          :class="thermalSize === s.id ? 'border-pokemon-red text-pokemon-red bg-pokemon-red/5' : 'border-gray-200 text-gray-600'"
-        >{{ s.label }}</button>
+        <p class="no-print mt-4 text-center text-xs text-ink-muted dark:text-zinc-500">
+          A4, 3 labels per row. In the print dialog, choose Save as PDF to keep a copy.
+        </p>
       </div>
 
-      <p class="text-xs text-gray-500 mb-4">
-        Generates one PNG per label, sized for thermal label printers (Niimbot, Brother, Phomemo…).
-        Download the ZIP and print the images from your printer's app.
-      </p>
+      <!-- THERMAL MODE -->
+      <div v-else class="no-print max-w-[calc(210mm+3rem)] mx-auto px-4 sm:px-6 py-4 sm:py-6">
+        <p class="text-xs font-semibold text-ink-muted dark:text-zinc-400 mb-2">Label size</p>
+        <div class="grid grid-cols-3 sm:inline-grid sm:auto-cols-max sm:grid-flow-col gap-2 mb-4">
+          <button
+            v-for="s in THERMAL_SIZES"
+            :key="s.id"
+            type="button"
+            @click="thermalSize = s.id"
+            :aria-pressed="thermalSize === s.id"
+            class="lbl-press h-10 sm:h-9 px-3 rounded-full text-xs whitespace-nowrap font-semibold border tabular-nums transition-colors duration-150"
+            :class="thermalSize === s.id
+              ? 'border-pokemon-red text-pokemon-red bg-pokemon-red/[0.06] dark:bg-pokemon-red/[0.12] dark:text-red-400 dark:border-red-400/60'
+              : 'border-black/[0.08] text-ink-muted hover:text-ink dark:border-white/[0.10] dark:text-zinc-300 dark:hover:text-white'"
+          >{{ s.label }}</button>
+        </div>
 
-      <div v-if="!thermalReady" class="flex justify-center py-16">
-        <TcgoLoader />
-      </div>
-      <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div v-for="img in thermalImages" :key="img.id" class="border border-gray-200 rounded-lg p-2">
-          <img :src="img.dataUrl" :alt="img.name" class="w-full border border-gray-100" />
-          <a :href="img.dataUrl" :download="img.file" class="mt-1.5 block text-center text-[11px] font-semibold text-pokemon-red hover:underline">Download</a>
+        <p class="text-xs text-ink-muted dark:text-zinc-400 mb-5 max-w-prose text-pretty">
+          One PNG per label, sized for thermal label printers (Niimbot, Brother, Phomemo…).
+          Download the ZIP and print the images from your printer's app.
+        </p>
+
+        <div v-if="!thermalReady" class="flex justify-center py-16">
+          <TcgoLoader />
+        </div>
+        <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          <div
+            v-for="img in thermalImages"
+            :key="img.id"
+            class="rounded-xl p-2 bg-white dark:bg-night-raised border border-black/[0.06] dark:border-white/[0.08]"
+          >
+            <img :src="img.dataUrl" :alt="img.name" class="w-full rounded-sm bg-white ring-1 ring-black/[0.06]" />
+            <a
+              :href="img.dataUrl"
+              :download="img.file"
+              class="mt-1.5 flex h-9 items-center justify-center rounded-lg text-xs font-semibold text-pokemon-red dark:text-red-400 hover:bg-pokemon-red/[0.06]"
+            >Download</a>
+          </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
@@ -148,6 +206,10 @@ watch(user, (u) => {
   if (u) listenMyInventory();
 });
 
+const MODES = [
+  { id: "sheet", label: "A4 sheet" },
+  { id: "thermal", label: "Thermal" },
+] as const;
 const mode = ref<"sheet" | "thermal">("sheet");
 // On-screen sizing for the A4 preview: fit the device width by default, or
 // show it at actual size (scrollable) for close inspection. Print is forced
@@ -440,6 +502,16 @@ const downloadAllThermal = async () => {
 </script>
 
 <style>
+/* Press feedback: a small scale on tap (Emil Kowalski's design-engineering
+   guideline), only on transform so nothing else animates. */
+.lbl-press {
+  transition-property: transform, background-color, color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lbl-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
 @media print {
   .no-print {
     display: none !important;
@@ -448,12 +520,22 @@ const downloadAllThermal = async () => {
     size: A4;
     margin: 10mm;
   }
+  /* Print is always white paper with black ink, whatever the screen theme. */
   html,
-  body {
+  body,
+  .labels-page {
     background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
   }
   .sheet-scroll {
     overflow: visible !important;
+    padding: 0 !important;
   }
   .print-sheet {
     padding: 0 !important;

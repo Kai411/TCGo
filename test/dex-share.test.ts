@@ -42,7 +42,10 @@ describe("parseDexProductId", () => {
 describe("pickUsdPrice", () => {
   it("prefers Holofoil, then any subtype with a market value", () => {
     assert.equal(pickUsdPrice({ Normal: { market: 2 }, Holofoil: { market: 9 } })?.market, 9);
-    assert.equal(pickUsdPrice({ Odd: { mid: 4 } })?.subtype, "Odd");
+    assert.equal(pickUsdPrice({ Odd: { market: 4 } })?.subtype, "Odd");
+    // A mid (asking) price alone is not a market price.
+    assert.equal(pickUsdPrice({ Holofoil: { market: null, mid: 186.61 } }), null);
+    assert.equal(pickUsdPrice({ Holofoil: { market: null, mid: 9 }, Normal: { market: 2 } })?.subtype, "Normal");
     assert.equal(pickUsdPrice({ Holofoil: { market: null } }), null);
     assert.equal(pickUsdPrice(null), null);
   });

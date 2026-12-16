@@ -59,6 +59,11 @@ export const SERVER_PRIVATE_FIELDS = [
   "kycIdentityNumber",
   // Staff approval of a payout account in a name other than the verified one.
   "payoutNameApproval",
+  // The under-18 check (shared/age.ts). Private because "this member is a
+  // child" is not for other members to read.
+  "ageConfirmedAt",
+  "ageDeclinedAt",
+  "ageSource",
 ] as const;
 
 export const PRIVATE_FIELDS: readonly string[] = [

@@ -1,9 +1,4 @@
 import {
-  ref as dbRef,
-  onValue,
-  type Unsubscribe as RtdbUnsubscribe,
-} from "firebase/database";
-import {
   collection,
   doc,
   addDoc,
@@ -103,6 +98,26 @@ interface AuctionSummary {
   topBidder?: string;
 }
 
+// ── Realtime Database listener ────────────────────────────────────────────────
+//
+// Subscribes to an RTDB path once the SDK has loaded (see loadRealtimeDb).
+// The returned function stops it, also when called before the load finishes.
+
+const listenRtdb = (path: string, onData: (val: any) => void): (() => void) => {
+  let unsub: (() => void) | null = null;
+  let stopped = false;
+  loadRealtimeDb()
+    .then(({ db, ref, onValue }) => {
+      if (stopped) return;
+      unsub = onValue(ref(db, path), (snap) => onData(snap.val()));
+    })
+    .catch((e) => console.error(`[rtdb] couldn't listen to ${path}`, e));
+  return () => {
+    stopped = true;
+    unsub?.();
+  };
+};
+
 // ── Singleton list state ───────────────────────────────────────────────────────
 
 const firestoreAuctions = ref<any[]>([]);
@@ -110,12 +125,12 @@ const summaries = ref<Record<string, AuctionSummary>>({});
 const loading = ref(true);
 let initialized = false;
 let unsubFirestoreList: (() => void) | null = null;
-let unsubSummaries: RtdbUnsubscribe | null = null;
+let unsubSummaries: (() => void) | null = null;
 
 const initializeAuctions = () => {
   if (initialized) return;
   initialized = true;
-  const { firestore, db } = useFirebase();
+  const { firestore } = useFirebase();
 
   unsubFirestoreList = onSnapshot(collection(firestore!, "auctions"), (snap) => {
     // Taken down by TCGo staff (shared/moderation.ts): off every list.
@@ -126,8 +141,8 @@ const initializeAuctions = () => {
   });
 
   // Lightweight: no bids/autoBids here, just price + meta
-  unsubSummaries = onValue(dbRef(db!, "auction_summaries"), (snap) => {
-    summaries.value = snap.val() || {};
+  unsubSummaries = listenRtdb("auction_summaries", (val) => {
+    summaries.value = val || {};
   });
 };
 
@@ -174,11 +189,10 @@ export const useAuctions = () => {
 // Shape: user_bid_index/{uid}/{auctionId}: { highestBid: number }
 
 export const useUserBidIndex = (uid: string) => {
-  const { db } = useFirebase();
   const bidIndex = ref<Record<string, { highestBid: number }>>({});
 
-  const unsub = onValue(dbRef(db!, `user_bid_index/${uid}`), (snap) => {
-    bidIndex.value = snap.val() || {};
+  const unsub = listenRtdb(`user_bid_index/${uid}`, (val) => {
+    bidIndex.value = val || {};
   });
 
   onUnmounted(() => unsub());
@@ -189,7 +203,7 @@ export const useUserBidIndex = (uid: string) => {
 // ── useAuctionDetail ──────────────────────────────────────────────────────────
 
 export const useAuctionDetail = (auctionId: string) => {
-  const { firestore, db } = useFirebase();
+  const { firestore } = useFirebase();
 
   const productData = ref<any | null>(null);
   const summary = ref<AuctionSummary | null>(null);
@@ -227,12 +241,11 @@ export const useAuctionDetail = (auctionId: string) => {
     loading.value = false;
   });
 
-  const unsubSummary = onValue(dbRef(db!, `auction_summaries/${auctionId}`), (snap) => {
-    summary.value = snap.val();
+  const unsubSummary = listenRtdb(`auction_summaries/${auctionId}`, (val) => {
+    summary.value = val;
   });
 
-  const unsubBids = onValue(dbRef(db!, `auction_bids/${auctionId}/bids`), (snap) => {
-    const data = snap.val();
+  const unsubBids = listenRtdb(`auction_bids/${auctionId}/bids`, (data) => {
     rawBids.value = data ? Object.entries(data).map(([id, bid]) => ({ ...(bid as Bid), id })) : [];
   });
 

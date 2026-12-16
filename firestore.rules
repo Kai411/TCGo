@@ -70,10 +70,23 @@ service cloud.firestore {
     // can neither list nor edit until the suspension is lifted. That check
     // always reads the profile, even with the switch off; Firestore counts
     // repeated get()s of one document in a request once.
+    //
+    // Selling also needs the member to be 18 or over (shared/age.ts). The
+    // answer lives in the private profile, written only by the server
+    // (/api/account/age or the Didit webhook), so it can't be self-certified
+    // either. No private record, no answer, or an under-18 answer: no listing.
     function kycGatePassed() {
       return signedIn() && (!kycRequired() ||
         profileOf(request.auth.uid).kycStatus == 'verified')
-        && profileOf(request.auth.uid).get('sellingSuspended', false) != true;
+        && profileOf(request.auth.uid).get('sellingSuspended', false) != true
+        && isAdultMember(request.auth.uid);
+    }
+
+    function isAdultMember(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/private/profile;
+      return exists(path)
+        && get(path).data.get('ageConfirmedAt', null) != null
+        && get(path).data.get('ageDeclinedAt', null) == null;
     }
 
     // Staff moderation on a listing (shared/moderation.ts). Written by the
@@ -174,7 +187,8 @@ service cloud.firestore {
         'pickupAddress1', 'pickupAddress2', 'pickupPostcode', 'pickupCity',
         'pickupState', 'posPaymentQr',
         'kycVerifiedName', 'kycDocumentType', 'kycIssuingState',
-        'kycDeclineReason', 'kycIdentityNumber', 'payoutNameApproval'
+        'kycDeclineReason', 'kycIdentityNumber', 'payoutNameApproval',
+        'ageConfirmedAt', 'ageDeclinedAt', 'ageSource'
       ];
     }
 
@@ -231,16 +245,19 @@ service cloud.firestore {
                'posPaymentQr',
                // Server-written; may be present, never changed by the owner.
                'kycVerifiedName', 'kycDocumentType', 'kycIssuingState',
-               'kycDeclineReason', 'kycIdentityNumber', 'payoutNameApproval'
+               'kycDeclineReason', 'kycIdentityNumber', 'payoutNameApproval',
+               'ageConfirmedAt', 'ageDeclinedAt', 'ageSource'
              ])
           && (resource == null
               ? !request.resource.data.keys().hasAny(['kycVerifiedName',
                   'kycDocumentType', 'kycIssuingState', 'kycDeclineReason',
-                  'kycIdentityNumber', 'payoutNameApproval'])
+                  'kycIdentityNumber', 'payoutNameApproval',
+                  'ageConfirmedAt', 'ageDeclinedAt', 'ageSource'])
               : !request.resource.data.diff(resource.data).affectedKeys()
                   .hasAny(['kycVerifiedName', 'kycDocumentType',
                     'kycIssuingState', 'kycDeclineReason',
-                    'kycIdentityNumber', 'payoutNameApproval'].toSet()))
+                    'kycIdentityNumber', 'payoutNameApproval',
+                    'ageConfirmedAt', 'ageDeclinedAt', 'ageSource'].toSet()))
           && bankFieldsKept(uid);
         allow delete: if false;
       }

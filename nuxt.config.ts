@@ -233,17 +233,15 @@ export default defineNuxtConfig({
         // PWA manifest — @vite-pwa/nuxt doesn't auto-inject this in
         // ssr:false mode, so we add it ourselves. Production only: see isDev.
         ...(isDev ? [] : [{ rel: "manifest", href: "/manifest.webmanifest" }]),
-        // Inter font — preconnect + non-blocking link starts the fetch in
-        // parallel with HTML, not after CSS parses (much faster than @import).
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        // Inter font, self-hosted (@font-face in assets/css/tailwind.css).
+        // Preload the latin subset so it downloads alongside the CSS rather
+        // than after it; the other subsets load only if a page needs them.
         {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
+          rel: "preload",
+          href: "/fonts/inter/inter-v20-latin.woff2",
+          as: "font",
+          type: "font/woff2",
           crossorigin: "",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
         },
       ],
     },
