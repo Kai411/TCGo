@@ -145,3 +145,12 @@ describe("the shape of the answer", () => {
     assert.notEqual(priceConfidence({ market: 42 }).level, "none");
   });
 });
+
+describe("a price TCGPlayer no longer publishes", () => {
+  it("is never more than low, and says why first", () => {
+    const c = priceConfidence({ ...solid, noLongerPublished: true });
+    assert.equal(c.level, "low");
+    assert.ok(c.score < 45);
+    assert.match(c.reasons[0]!, /no longer publishes/i);
+  });
+});

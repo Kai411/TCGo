@@ -30,6 +30,11 @@ export interface ConfidenceInput {
   listingPrices?: number[];
   /** Independent price sources that produced a figure. */
   sourceCount?: number;
+  /**
+   * TCGPlayer has stopped publishing a market price and `market` is the last
+   * one it published, carried forward. Never more than low confidence.
+   */
+  noLongerPublished?: boolean;
 }
 
 export interface Confidence {
@@ -137,7 +142,14 @@ export const priceConfidence = (input: ConfidenceInput): Confidence => {
   else reasons.push("Based on a single price source.");
 
   score = Math.max(0, Math.min(100, Math.round(score)));
-  const level: ConfidenceLevel = score >= 70 ? "high" : score >= 45 ? "medium" : "low";
+  let level: ConfidenceLevel = score >= 70 ? "high" : score >= 45 ? "medium" : "low";
+  if (input.noLongerPublished) {
+    level = "low";
+    score = Math.min(score, 44);
+    reasons.unshift(
+      "TCGPlayer no longer publishes a market price for this card. This is the last one it published.",
+    );
+  }
 
   if (!reasons.length) {
     reasons.push("Recently updated and steady, with more than one check agreeing.");

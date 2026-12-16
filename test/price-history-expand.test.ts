@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { expandHistory } from "~/shared/price-history";
+import { carryToToday, expandHistory } from "~/shared/price-history";
 
 describe("expandHistory", () => {
   it("carries each price forward to the next change, up to today", () => {
@@ -64,5 +64,22 @@ describe("expandHistory", () => {
       expandHistory([{ date: "bad", market: 1 }, { date: "2026-11-28", market: "x" }], "2026-11-28"),
       [],
     );
+  });
+});
+
+describe("carryToToday", () => {
+  it("adds today's point at the last price when the series ended early", () => {
+    const out = carryToToday(
+      [{ date: "2026-11-28", market: 190 }, { date: "2026-11-29", market: 144 }],
+      "2026-12-04",
+    );
+    assert.equal(out.carriedFrom, "2026-11-29");
+    assert.deepEqual(out.points.at(-1), { date: "2026-12-04", market: 144 });
+    assert.equal(out.points.length, 3);
+  });
+  it("leaves a current or empty series alone", () => {
+    const current = [{ date: "2026-12-04", market: 5 }];
+    assert.deepEqual(carryToToday(current, "2026-12-04"), { points: current, carriedFrom: null });
+    assert.deepEqual(carryToToday([], "2026-12-04"), { points: [], carriedFrom: null });
   });
 });

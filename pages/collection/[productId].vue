@@ -47,6 +47,7 @@
       <DexCardHero
         :card="card"
         :secondary="secondary"
+        :latest="latestChartPrice"
         :trend="trend"
         :range-label="selectedRangeLabel"
         :confidence="confidence"
@@ -121,6 +122,7 @@
           <div class="mt-3">
             <PriceTrendChart
               :trend="trend"
+              :carried-from="carriedFrom"
               :loading="trendLoading"
               :height="chartHeight"
               header-class="hidden"
@@ -663,6 +665,7 @@ import {
   type CatalogMatch,
   type PriceTrend,
 } from "~/composables/useCardCatalog";
+import { carryToToday } from "~/shared/price-history";
 import {
   CONFIDENCE_CLASS,
   CONFIDENCE_LABEL,
@@ -748,11 +751,25 @@ const rangeDefinitions: Array<{ label: string; days: HistoryDays }> = [
   { label: "1Y", days: 365 },
 ];
 
+// The headline is the newest real point on the chart, so the two always
+// agree (kai 2026-12-04). When TCGPlayer has stopped publishing a market
+// price the series ends early: the last price is carried to today, drawn
+// dashed, and the headline says when it was last updated. Display only;
+// nothing is stored.
+const carried = computed(() =>
+  fullTrend.value ? carryToToday(fullTrend.value.points) : null,
+);
+const latestChartPrice = computed(() => {
+  const last = fullTrend.value?.points.at(-1);
+  return last ? { market: last.market, date: last.date } : null;
+});
+const carriedFrom = computed(() => carried.value?.carriedFrom ?? null);
+
 const rangeTrends = computed(() =>
   rangeDefinitions.map((option) => ({
     ...option,
-    trend: fullTrend.value
-      ? buildPriceTrend(fullTrend.value.points, option.days)
+    trend: carried.value
+      ? buildPriceTrend(carried.value.points, option.days)
       : null,
   })),
 );
@@ -809,8 +826,12 @@ const selectedCoverageLabel = computed(() => {
   const label =
     rangeDefinitions.find((option) => option.days === selectedRange.value)
       ?.label ?? "Selected range";
-  const firstDate = selected.points[0]?.date;
-  const lastDate = selected.points[selected.points.length - 1]?.date;
+  // The carried-forward point is not a recorded snapshot.
+  const recorded = carriedFrom.value
+    ? selected.points.filter((point) => point.date <= carriedFrom.value!)
+    : selected.points;
+  const firstDate = recorded[0]?.date;
+  const lastDate = recorded[recorded.length - 1]?.date;
   if (!firstDate || !lastDate) return "";
   const spanDays =
     Math.max(
@@ -821,7 +842,7 @@ const selectedCoverageLabel = computed(() => {
           HISTORY_DAY_MS,
       ),
     ) + 1;
-  return `${label}: ${selected.points.length} recorded ${selected.points.length === 1 ? "snapshot" : "snapshots"} across ${spanDays} calendar ${spanDays === 1 ? "day" : "days"}.`;
+  return `${label}: ${recorded.length} recorded ${recorded.length === 1 ? "snapshot" : "snapshots"} across ${spanDays} calendar ${spanDays === 1 ? "day" : "days"}.`;
 });
 
 const historyAgeDays = computed(() => {
@@ -998,15 +1019,22 @@ const rawRows = computed<RawPriceRow[]>(() => {
 // and showing both as a bare number says otherwise.
 const confidence = computed(() => {
   const t = trend.value;
-  const latest = t?.latestAvailableDate ? new Date(t.latestAvailableDate) : null;
+  // Age of the newest REAL point: the carried-forward one is not a price.
+  const latestDate = latestChartPrice.value?.date ?? t?.latestAvailableDate;
+  const latest = latestDate ? new Date(latestDate) : null;
   const ageDays =
     latest && !Number.isNaN(latest.getTime())
       ? Math.max(0, (Date.now() - latest.getTime()) / 86_400_000)
       : null;
   return priceConfidence({
-    market: card.value?.price?.market ?? secondary.value?.market ?? null,
+    // The same figure as the headline (DexCardHero).
+    market:
+      latestChartPrice.value?.market ??
+      card.value?.price?.market ??
+      secondary.value?.market ??
+      null,
     ageDays,
-    snapshotCount: t?.snapshotCount ?? 0,
+    snapshotCount: fullTrend.value?.snapshotCount ?? 0,
     min: t?.min ?? null,
     max: t?.max ?? null,
     // Asking prices from raw copies only. A slab is a different product and
@@ -1014,6 +1042,7 @@ const confidence = computed(() => {
     // to be.
     listingPrices: activeRawListings.value.map((l) => l.price),
     sourceCount: secondary.value ? 2 : 1,
+    noLongerPublished: carriedFrom.value !== null,
   });
 });
 
